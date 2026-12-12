@@ -56,6 +56,10 @@ export const CATEGORY_META: Record<
 export const PROVINCE_NAMES: Record<string, string> = {
   BC: 'British Columbia',
   AB: 'Alberta',
+  SK: 'Saskatchewan',
+  MB: 'Manitoba',
   ON: 'Ontario',
   QC: 'Quebec',
+  NB: 'New Brunswick',
+  NS: 'Nova Scotia',
 };

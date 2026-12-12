@@ -4,7 +4,7 @@ A free, zero-backend **Canadian ski, snowboard, outerwear, and backcountry deals
 
 ## Features
 
-- **100% Canadian Retailers (CAD)**: Aggregates live sale inventory across independent shops in BC, AB, ON, and QC (Comor Sports, Boardroom Shop, Monod Sports, Rude Boys, The Source, Sanction, Skiis & Biikes, PRFO Sports, Oberson, ThinkEmpire).
+- **100% Canadian Retailers (CAD)**: Aggregates live sale inventory across 25+ independent shops in BC, AB, ON, QC, and NS (Comor Sports, Boardroom Shop, Northshore Ski & Board, Freeride Boardshop, Monod Sports, Rude Boys, The Source, Fresh Skis, Ski West, Mountain Cultures, Skier's Sportshop, Sanction, Skiis & Biikes, Kunstadt Sports, Borderline Outdoor, Squire John's, PRFO Sports, Oberson, S3 Boardshop, Axis Boutique, Le Coureur, Aerobics First, Take It Outside, and more).
 - **Daily Price History & Drop Tracking**: GitHub Actions updates `public/data/history.json` nightly so you can inspect historical CAD price charts, spot **Fresh Price Drops**, and identify **Tracked All-Time Lows**.
 - **Cross-Shop Comparison**: Click **History** on any deal card to view its price curve and compare similar gear across other Canadian shops.
 - **Instant Filtering & Size Matching**: Filter by category (Skis, Snowboards, Outerwear/Goggles/Helmets, Backcountry/Avalanche), province, shop, brand, gender/fit, minimum discount %, max CAD price, and in-stock size/length.

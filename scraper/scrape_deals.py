@@ -29,13 +29,13 @@ HISTORY_PATH = DATA_DIR / "history.json"
 
 USER_AGENT = "PowderScoutCanada/1.0 (+https://github.com)"
 REQUEST_TIMEOUT = 14
-PER_REQUEST_DELAY_SEC = 1.5
+PER_REQUEST_DELAY_SEC = 1.0
 MIN_DISCOUNT_PCT = 10
 MIN_SAVINGS_CAD = 5.0
 MAX_PAGES_PER_FEED = 2
 HISTORY_MAX_POINTS = 30
 HISTORY_PRUNE_DAYS = 45
-MAX_OUTPUT_DEALS = 2500
+MAX_OUTPUT_DEALS = 4500
 
 
 @dataclass
@@ -50,6 +50,7 @@ class RetailerConfig:
 
 
 RETAILERS: list[RetailerConfig] = [
+    # --- British Columbia ---
     RetailerConfig(
         id="comor",
         name="Comor Sports",
@@ -67,6 +68,31 @@ RETAILERS: list[RetailerConfig] = [
         collections=["2026-sale-snow", "sale-outerwear"],
     ),
     RetailerConfig(
+        id="northshore",
+        name="Northshore Ski & Board",
+        base_url="https://northshoreskiandboard.com",
+        province="BC",
+        city="North Vancouver",
+        collections=["black-friday-ski-sale", "black-friday-snowboard-sale", "2026-sale-skis", "mens-sale-apparel"],
+    ),
+    RetailerConfig(
+        id="oneboardshop",
+        name="ONE Boardshop",
+        base_url="https://oneboardshop.com",
+        province="BC",
+        city="Kelowna",
+        collections=["end-of-season-sale", "burton-sale", "mens-snowboards-sale", "mens-bindings-sale"],
+    ),
+    RetailerConfig(
+        id="freeride",
+        name="Freeride Boardshop",
+        base_url="https://freerideboardshop.com",
+        province="BC",
+        city="Penticton",
+        collections=["boxing-week-2024-sale-hardgoods", "mid-winter-sale-2025", "clearance-1"],
+    ),
+    # --- Alberta ---
+    RetailerConfig(
         id="monod",
         name="Monod Sports",
         base_url="https://www.monodsports.com",
@@ -83,6 +109,14 @@ RETAILERS: list[RetailerConfig] = [
         collections=["sale-bindings", "snowboards", "splitboards"],
     ),
     RetailerConfig(
+        id="unltd",
+        name="UNLTD Boardshop",
+        base_url="https://unltd.ca",
+        province="AB",
+        city="Banff",
+        collections=["snowboarding-sale", "clearance"],
+    ),
+    RetailerConfig(
         id="source",
         name="The Source",
         base_url="https://www.sourceboards.com",
@@ -94,6 +128,40 @@ RETAILERS: list[RetailerConfig] = [
             "btssale25-winter-softgoods-women-s-50",
         ],
     ),
+    RetailerConfig(
+        id="freshskis",
+        name="Fresh Skis",
+        base_url="https://freshskis.com",
+        province="AB",
+        city="Calgary",
+        collections=["sale-skis", "sale-ski-gear", "sale-skiwear", "sale"],
+    ),
+    RetailerConfig(
+        id="skiwest",
+        name="Ski West",
+        base_url="https://skiwest.ca",
+        province="AB",
+        city="Calgary",
+        collections=["final-sale-products", "sale", "sale-apparel", "sale-boots"],
+    ),
+    RetailerConfig(
+        id="mountaincultures",
+        name="Mountain Cultures",
+        base_url="https://mountaincultures.com",
+        province="AB",
+        city="Calgary",
+        collections=["sales-clearance"],
+    ),
+    RetailerConfig(
+        id="skierssportshop",
+        name="Skier's Sportshop",
+        base_url="https://skierssportshop.com",
+        province="AB",
+        city="Edmonton",
+        collections=["sale"],
+        also_products_pages=2,
+    ),
+    # --- Ontario ---
     RetailerConfig(
         id="sanction",
         name="Sanction",
@@ -110,6 +178,62 @@ RETAILERS: list[RetailerConfig] = [
         city="Toronto",
         collections=["best-deals-winter-clearance", "60-off-clearance", "50-off-clearance"],
     ),
+    RetailerConfig(
+        id="thelastlift",
+        name="The Last Lift",
+        base_url="https://thelastlift.com",
+        province="ON",
+        city="Toronto",
+        collections=["all-ski-gear-on-sale", "all-outerwear-on-sale"],
+    ),
+    RetailerConfig(
+        id="kunstadt",
+        name="Kunstadt Sports",
+        base_url="https://kunstadt.com",
+        province="ON",
+        city="Ottawa",
+        collections=[
+            "end-of-winter-sale-2026-snowboard-department",
+            "end-of-winter-sale-2026-outerwear",
+            "end-of-winter-sale-2026-ski-helmets-goggles",
+            "end-of-winter-sale-2026-outerwear-accessories",
+        ],
+    ),
+    RetailerConfig(
+        id="borderline",
+        name="Borderline Outdoor",
+        base_url="https://borderlinestore.ca",
+        province="ON",
+        city="Richmond Hill",
+        collections=["winter-clearance", "winter-sale-outerwear", "winter-clearance-snow-jackets"],
+    ),
+    RetailerConfig(
+        id="squirejohns",
+        name="Squire John's",
+        base_url="https://squirejohns.com",
+        province="ON",
+        city="Collingwood",
+        collections=["boot-clearance", "accessory-winter-clearance-sale", "gloves-clearance-sale"],
+    ),
+    RetailerConfig(
+        id="switchnow",
+        name="Switch Skate & Snow",
+        base_url="https://switchnow.ca",
+        province="ON",
+        city="Ajax",
+        collections=["sale"],
+        also_products_pages=1,
+    ),
+    RetailerConfig(
+        id="silentsports",
+        name="Silent Sports",
+        base_url="https://silentsports.com",
+        province="ON",
+        city="Thornhill",
+        collections=["clearance"],
+        also_products_pages=1,
+    ),
+    # --- Quebec ---
     RetailerConfig(
         id="prfo",
         name="PRFO Sports",
@@ -132,12 +256,56 @@ RETAILERS: list[RetailerConfig] = [
         also_products_pages=1,
     ),
     RetailerConfig(
-        id="empire",
-        name="ThinkEmpire",
-        base_url="https://thinkempire.com",
+        id="s3boardshop",
+        name="S3 Boardshop",
+        base_url="https://s3boardshop.com",
         province="QC",
-        city="Boucherville",
-        collections=["flash-sale-selected-goggles-wt22"],
+        city="Trois-Rivières",
+        collections=["code-promo-holidays"],
+        also_products_pages=2,
+    ),
+    RetailerConfig(
+        id="axis",
+        name="Axis Boutique",
+        base_url="https://axisboutique.com",
+        province="QC",
+        city="Saint-Sauveur",
+        collections=[],
+        also_products_pages=2,
+    ),
+    RetailerConfig(
+        id="lecoureur",
+        name="Le Coureur",
+        base_url="https://lecoureur.com",
+        province="QC",
+        city="Sherbrooke",
+        collections=[],
+        also_products_pages=2,
+    ),
+    # --- Nova Scotia (Atlantic Canada) ---
+    RetailerConfig(
+        id="trailshop",
+        name="The Trail Shop",
+        base_url="https://trailshop.com",
+        province="NS",
+        city="Halifax",
+        collections=["sale-eligible"],
+    ),
+    RetailerConfig(
+        id="takeitoutside",
+        name="Take It Outside",
+        base_url="https://takeitoutside.ca",
+        province="NS",
+        city="Dartmouth",
+        collections=["sales", "sale-eligible"],
+    ),
+    RetailerConfig(
+        id="aerobicsfirst",
+        name="Aerobics First",
+        base_url="https://aerobicsfirst.com",
+        province="NS",
+        city="Halifax",
+        collections=["nordic-ski-sale"],
         also_products_pages=2,
     ),
 ]
@@ -197,7 +365,7 @@ def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
                 time.sleep(2.0 * (attempt + 1))
                 continue
             return None, err.code
-        except Exception as err:
+        except Exception:
             if attempt < retries:
                 time.sleep(1.5 * (attempt + 1))
                 continue
@@ -564,7 +732,7 @@ def main() -> None:
             "count": len(deals),
             "status": status,
         })
-        print(f"[{retailer.province}] {retailer.name:16s} -> {len(deals):4d} deals ({status})")
+        print(f"[{retailer.province}] {retailer.name:24s} -> {len(deals):4d} deals ({status})")
 
     if not all_deals:
         if OUTPUT_PATH.exists():
@@ -588,14 +756,19 @@ def main() -> None:
     updated_history = update_price_history(all_deals, history, today)
 
     cat_counts: dict[str, int] = {}
+    retailer_counts: dict[str, int] = {}
     recent_drops_count = 0
     lowest_seen_count = 0
     for d in all_deals:
         cat_counts[d["category"]] = cat_counts.get(d["category"], 0) + 1
+        retailer_counts[d["retailer_id"]] = retailer_counts.get(d["retailer_id"], 0) + 1
         if d.get("recent_drop", 0) > 0:
             recent_drops_count += 1
         if d.get("is_lowest_seen"):
             lowest_seen_count += 1
+
+    for stat in retailer_stats:
+        stat["count"] = retailer_counts.get(stat["id"], 0)
 
     retailer_stats.sort(key=lambda r: -r["count"])
     payload = {

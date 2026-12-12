@@ -134,7 +134,7 @@ export function App() {
   const meta = payload?.meta;
 
   const provinces = useMemo(() => {
-    const order = ['BC', 'AB', 'ON', 'QC'];
+    const order = ['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS'];
     const present = new Set(deals.map((d) => d.province));
     return order.filter((p) => present.has(p));
   }, [deals]);
