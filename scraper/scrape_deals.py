@@ -311,31 +311,65 @@ RETAILERS: list[RetailerConfig] = [
 ]
 
 
-EXCLUDE_KEYWORDS = {
-    "skateboard", "skate deck", "skate shoe", "longboard", "cruiser", "grip tape",
-    "trucks", "skate wheels", "bearings", "bike", "bicycle", "mtb", "cycling",
-    "road bike", "gravel", "derailleur", "chainring", "pedal", "wakeboard",
-    "wakesurf", "paddleboard", "surfboard", "wetsuit", "rashguard", "bikini",
-    "swim", "boardshort", "sandal", "flip flop", "sneaker", "running shoe",
-    "trail shoe", "climbing shoe", "carabiner", "harness", "tent ", "sleeping bag",
-    "camp stove", "coolers", "t-shirt", "tee ", "tshirt", "polo", "tank top",
-    "jeans", "chino", "casual short", "baseball cap", "snapback", "trucker hat",
-    "sunglasses", "watch ", "water bottle", "sticker", "keychain", "pin ",
+HARD_EXCLUDE_RE = re.compile(
+    r"\b("
+    r"skateboard|skateboards|skate deck|skate shoe|skate shoes|longboard|cruiser|"
+    r"grip tape|griptape|trucks|skate wheels|bearings|"
+    r"bike|bikes|bicycle|bicycles|mtb|cycling|road bike|gravel|derailleur|chainring|bike helmet|"
+    r"wakeboard|wakesurf|paddleboard|surfboard|kite|kiteboard|kitesurf|wingfoil|foilboard|twintip|twin tip|"
+    r"wetsuit|rashguard|bikini|swim|swimsuit|boardshort|boardshorts|"
+    r"sandal|sandals|flip flop|flip flops|sneaker|sneakers|running shoe|trail shoe|"
+    r"climbing shoe|carabiner|climbing harness|tent|sleeping bag|sleeping pad|camp stove|cooler|"
+    r"paddle board|inflatable paddle|stand up paddle|"
+    r"t-shirt|t-shirts|t shirt|tshirt|tee|tees|polo|polos|tank|tank top|"
+    r"short|shorts|jeans|chino|chinos|dress|skirt|"
+    r"baseball cap|snapback|trucker hat|sunglasses|water bottle|sticker|keychain"
+    r")\b",
+    re.IGNORECASE,
+)
+
+CASUAL_FOOTWEAR_RE = re.compile(
+    r"\b(bogs|sorel|ugg|kamik|crocs|slipper|slippers|urban .* boot|winter .* boot|walking boot|hiking boot)\b",
+    re.IGNORECASE,
+)
+
+INCLUDE_SNOW_RE = re.compile(
+    r"\b("
+    r"ski|skis|skiing|snowboard|snowboards|splitboard|splitboards|"
+    r"binding|bindings|goggle|goggles|helmet|helmets|mips|"
+    r"avalanche|beacon|transceiver|shovel|probe|airbag|"
+    r"climbing skin|ski skin|splitboard skin|skins|touring|backcountry|"
+    r"snow pant|snow pants|snowpant|snowpants|ski pant|ski pants|bib|bibs|anorak|gore-tex|goretex|"
+    r"insulated jacket|shell jacket|ski jacket|snow jacket|snowboard jacket|"
+    r"snowboard boot|snowboard boots|ski boot|ski boots|step on|step-on|"
+    r"mitten|mittens|mitt|mitts|ski glove|snow glove|gloves|"
+    r"base layer|baselayer|merino|balaclava|neck warmer|gaiter|ski sock|ski socks|"
+    r"ski bag|board bag|wax|tuning|ski pole|ski poles|"
+    r"planche|botte|bottes|fixation|fixations|casque|casques|lunette|lunettes|"
+    r"manteau|pantalon|salopette|hors-piste|alpin|alpins|baton|bâton|batons|bâtons"
+    r")\b",
+    re.IGNORECASE,
+)
+
+SNOWBOARD_ONLY_BRANDS = {
+    "burton", "union", "deeluxe", "thirtytwo", "32", "rome", "nitro", "nidecker",
+    "bent metal", "flux", "now", "drake", "jones", "arbor", "capita", "lib tech",
+    "gnu", "bataleon", "yes", "k2 snow", "ride snowboards",
 }
 
-INCLUDE_STRONG_KEYWORDS = {
-    "ski", "skis", "skiing", "snowboard", "splitboard", "binding", "bindings",
-    "goggle", "goggles", "snow helmet", "ski helmet", "snowboard helmet",
-    "mips", "avalanche", "beacon", "transceiver", "shovel", "probe", "airbag",
-    "climbing skin", "ski skin", "skins", "touring", "backcountry", "powder",
-    "snow pant", "snowpant", "bib", "bibs", "anorak", "gore-tex", "goretex",
-    "insulated jacket", "shell jacket", "ski jacket", "snow jacket",
-    "snowboard boot", "ski boot", "step on", "step-on", "mitten", "mitts",
-    "ski glove", "snow glove", "base layer", "baselayer", "merino", "balaclava",
-    "neck warmer", "ski sock", "ski bag", "board bag", "wax", "tuning",
-    "planche", "botte", "fixation", "casque", "lunette", "manteau", "pantalon",
-    "hors-piste", "alpin", "ski pole", "poles", "baton",
+SKI_ONLY_BRANDS = {
+    "atomic", "fischer", "tecnica", "lange", "dalbello", "nordica", "look",
+    "marker", "tyrolia", "armada", "dynafit", "scarpa", "volkl", "völkl",
+    "blizzard", "black crows", "faction", "icelantic", "liberty", "moment",
+    "on3p", "4frnt", "rossignol", "elan", "stockli", "dps", "scott",
 }
+
+
+def has_any(text: str, *patterns: str) -> bool:
+    for pat in patterns:
+        if re.search(rf"\b(?:{pat})\b", text, re.IGNORECASE):
+            return True
+    return False
 
 
 def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
@@ -373,94 +407,179 @@ def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
     return None, last_code
 
 
-def normalize_text(product: dict[str, Any]) -> str:
+def extract_text_parts(product: dict[str, Any]) -> tuple[str, str, str]:
+    """Return (title_and_type, full_text, vendor)."""
+    title = str(product.get("title") or "")
+    ptype = str(product.get("product_type") or "")
+    vendor = str(product.get("vendor") or "")
     tags = product.get("tags") or []
     tags_str = tags if isinstance(tags, str) else " ".join(str(t) for t in tags)
-    parts = [
-        str(product.get("title") or ""),
-        str(product.get("product_type") or ""),
-        str(product.get("vendor") or ""),
-        tags_str,
-    ]
-    return " ".join(parts).lower()
+
+    title_and_type = f"{title} {ptype}".lower()
+    full_text = f"{title} {ptype} {vendor} {tags_str}".lower()
+    return title_and_type, full_text, vendor.lower()
 
 
-def is_relevant_snow_product(text: str, collection_hint: str = "") -> bool:
-    combined = f"{text} {collection_hint}".lower()
+def is_relevant_snow_product(
+    title_and_type: str,
+    full_text: str = "",
+    collection_hint: str = "",
+) -> bool:
+    if not full_text:
+        full_text = title_and_type
 
-    for bad in EXCLUDE_KEYWORDS:
-        if bad in text:
-            if bad in {
-                "bike", "bicycle", "mtb", "cycling", "skateboard", "skate deck",
-                "longboard", "wakeboard", "wakesurf", "paddleboard", "surfboard",
-                "bikini", "swim", "sandal", "flip flop", "t-shirt", "jeans",
-                "tent ", "sleeping bag",
-            }:
-                return False
-            if not any(k in text for k in ("ski", "snowboard", "splitboard", "avalanche")):
-                return False
+    # Hard exclude summer/casual/non-snow gear appearing in title or product_type
+    if HARD_EXCLUDE_RE.search(title_and_type):
+        # Allow padded ski/snowboard crash shorts or ski shorts only if explicitly ski/snowboard
+        if not has_any(title_and_type, "ski short|snowboard short|impact short|padded short|snow short"):
+            return False
 
-    return any(kw in combined for kw in INCLUDE_STRONG_KEYWORDS)
+    # Reject casual winter walking boots (Bogs, Sorel, etc.) unless ski/snowboard boot
+    if CASUAL_FOOTWEAR_RE.search(title_and_type) and not has_any(
+        title_and_type, "ski boot|snowboard boot|touring boot|botte de ski|botte de planche"
+    ):
+        return False
+
+    # Must show a genuine snow signal in title+type, or in tags/collection if title+type isn't casual apparel
+    if INCLUDE_SNOW_RE.search(title_and_type):
+        return True
+
+    # Allow items in explicitly snow collections only if title+type isn't obviously casual clothing
+    if collection_hint and INCLUDE_SNOW_RE.search(f"{full_text} {collection_hint}"):
+        if has_any(title_and_type, "sweater|hoodie|sweatshirt|crewneck|flannel|hat|cap|shoe|shoes"):
+            return False
+        return True
+
+    return False
 
 
-def classify_product(text: str, collection_hint: str = "") -> tuple[str, str]:
-    t = f"{text} {collection_hint}".lower()
-
-    if any(w in t for w in ("beacon", "transceiver", "avalanche", "avy", "airbag", "float ", "shovel", "probe", "climbing skin", "ski skin", "splitboard skin", "pomoca", "backcountry", "hors-piste")):
-        if any(w in t for w in ("beacon", "transceiver", "shovel", "probe", "airbag", "avalanche")):
+def _classify_from_text(
+    t: str,
+    vendor: str = "",
+    hint: str = "",
+) -> tuple[str, str] | None:
+    # 1. Backcountry & Avalanche Safety hardware (must be explicit hardware/safety, NOT jackets!)
+    if has_any(t, "beacon|transceiver|avalanche|avy|airbag|shovel|probe|rescue package|snow thermometer"):
+        if not has_any(t, "jacket|pant|bib|anorak|hoodie|beanie"):
             return "backcountry", "Avalanche Safety"
-        if "skin" in t:
+
+    if has_any(t, "climbing skin|ski skin|splitboard skin|pomoca|colltex|skins"):
+        return "backcountry", "Climbing Skins"
+
+    if has_any(t, "splitboard|splitboards"):
+        if has_any(t, "binding|bindings"):
+            return "backcountry", "Touring Gear"
+        if has_any(t, "skin|skins"):
             return "backcountry", "Climbing Skins"
-        if "splitboard" in t:
-            return "backcountry", "Splitboards"
+        return "backcountry", "Splitboards"
+
+    if has_any(t, "touring ski|alpine touring|at boot|touring boot|tech binding|pin binding|at binding|backcountry ski|ski crampon|crampon"):
         return "backcountry", "Touring Gear"
 
-    if any(w in t for w in ("splitboard", "touring ski", "alpine touring", "at boot", "touring boot", "tech binding", "pin binding", "at binding")):
-        if "splitboard" in t:
-            return "backcountry", "Splitboards"
-        return "backcountry", "Touring Gear"
-
-    if any(w in t for w in ("goggle", "lunette", "lens", "écran")):
-        return "outerwear", "Goggles & Lenses"
-    if any(w in t for w in ("helmet", "casque")):
-        return "outerwear", "Helmets"
-    if any(w in t for w in ("glove", "mitten", "mitt ", "mitts", "gant", "mitaine")):
-        return "outerwear", "Gloves & Mitts"
-    if any(w in t for w in ("bib", "snow pant", "snowpant", "ski pant", "pantalon", "salopette")):
-        return "outerwear", "Pants & Bibs"
-    if any(w in t for w in ("jacket", "anorak", "parka", "shell", "manteau", "veste", "gore-tex", "insulated")):
-        if not any(w in t for w in ("ski boot", "snowboard")):
-            return "outerwear", "Jackets"
-    if any(w in t for w in ("base layer", "baselayer", "midlayer", "mid layer", "fleece", "merino", "balaclava", "neck warmer", "ski sock", "bas de ski", "chaussette")):
-        return "outerwear", "Layers & Socks"
-
-    if any(w in t for w in ("snowboard", "planche a neige", "planche à neige", "step on", "step-on", "burton ", "lib tech", "gnu ", "capita", "jones ", "ride ", "bataleon", "union ")):
-        if "boot" in t or "botte" in t:
-            return "snowboards", "Snowboard Boots"
-        if "binding" in t or "fixation" in t or "step on" in t or "step-on" in t:
-            return "snowboards", "Snowboard Bindings"
-        if "bag" in t or "sac" in t:
+    # 2. Bags, Cases & Tuning (before goggles/skis/boards so "Goggle Stash" or "Ski Bag" stays Bags & Packs)
+    if has_any(t, "goggle stash|goggle case|boot bag|ski bag|board bag|snowboard bag|backpack|pack|duffel|duffle|rack"):
+        if not has_any(t, "airbag|avalanche"):
             return "outerwear", "Bags & Packs"
-        return "snowboards", "Snowboards"
 
-    if any(w in t for w in ("ski boot", "ski-boot", "bottes de ski", "botte de ski", "mondo", "gripwalk")):
-        return "skis", "Ski Boots"
-    if any(w in t for w in ("ski binding", "ski-binding", "fixations de ski", "fixation de ski", "brake", "look pivot", "marker ", "tyrolia")):
-        return "skis", "Ski Bindings"
-    if any(w in t for w in ("ski pole", "ski-pole", "batons de ski", "bâtons de ski", "poles")):
-        return "skis", "Ski Poles"
-    if any(w in t for w in ("skis", "alpine ski", "ski alpin", "skis alpins", "all-mountain", "freeride ski", "carving ski", "powder ski")):
-        return "skis", "Skis"
-
-    if "boot" in t or "botte" in t:
-        return ("snowboards", "Snowboard Boots") if "snowboard" in collection_hint else ("skis", "Ski Boots")
-    if "binding" in t or "fixation" in t:
-        return ("snowboards", "Snowboard Bindings") if any(k in collection_hint for k in ("snowboard", "sale-bindings")) else ("skis", "Ski Bindings")
-    if "bag" in t or "pack" in t or "sac" in t:
-        return "outerwear", "Bags & Packs"
-    if "wax" in t or "tuning" in t or "edge" in t:
+    if has_any(t, "wax|tuning|scraper|waxing iron|ski vise|edger|p-tex|ptex|stomp pad"):
         return "outerwear", "Tuning & Tools"
 
+    # 3. Helmets ALWAYS before Goggles (handles visor helmets and goggle-compatibility tags)
+    if has_any(t, "helmet|helmets|casque|casques"):
+        return "outerwear", "Helmets"
+
+    if has_any(t, "goggle|goggles|lunette|lunettes|replacement lens|spare lens|goggle lens|écran"):
+        return "outerwear", "Goggles & Lenses"
+
+    # 4. Outerwear & Softgoods BEFORE Skis/Snowboards (so "Ski & Snowboard Jacket" -> Jackets!)
+    if has_any(t, "glove|gloves|mitten|mittens|mitt|mitts|gant|gants|mitaine|mitaines"):
+        return "outerwear", "Gloves & Mitts"
+
+    if has_any(t, "bib|bibs|snow pant|snow pants|snowpant|snowpants|ski pant|ski pants|pantalon|pantalons|salopette"):
+        return "outerwear", "Pants & Bibs"
+    if has_any(t, "pant|pants") and (
+        has_any(t, "snow|ski|snowboard|gore-tex|insulated|shell|2l|3l|waterproof|winter|surf|tweaker|corduroy")
+        or any(b in f"{vendor} {t} {hint}".lower() for b in SNOWBOARD_ONLY_BRANDS | SKI_ONLY_BRANDS)
+    ):
+        return "outerwear", "Pants & Bibs"
+
+    if has_any(t, "jacket|jackets|anorak|anoraks|parka|parkas|manteau|manteaux|veste|vestes"):
+        return "outerwear", "Jackets"
+    if has_any(t, "shell") and not has_any(t, "boot|helmet"):
+        return "outerwear", "Jackets"
+
+    if has_any(
+        t,
+        "base layer|baselayer|midlayer|mid layer|fleece|merino|balaclava|neck warmer|gaiter|neck tube|"
+        "beanie|toque|tuque|pom|ski sock|ski socks|snowboard sock|snowboard socks|bas de ski|chaussette|"
+        "tight|tights|legging|leggings|thermal"
+    ):
+        return "outerwear", "Layers & Socks"
+
+    # 5. Boots, Bindings, Poles (BEFORE Skis / Snowboards!)
+    combined_brand = f"{vendor} {t} {hint}".lower()
+
+    if has_any(t, "boot|boots|botte|bottes"):
+        if has_any(t, "snowboard|step on|step-on|planche|boa.*snow") or any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+            return "snowboards", "Snowboard Boots"
+        if has_any(t, "ski|alpin|alpine|mondo|gripwalk|gw") or any(b in combined_brand for b in SKI_ONLY_BRANDS):
+            return "skis", "Ski Boots"
+        if "snowboard" in hint:
+            return "snowboards", "Snowboard Boots"
+        if "ski" in hint:
+            return "skis", "Ski Boots"
+        return "skis", "Ski Boots"
+
+    if has_any(t, "binding|bindings|fixation|fixations|step on|step-on|brake|brakes"):
+        if has_any(t, "snowboard|step on|step-on|planche") or any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+            return "snowboards", "Snowboard Bindings"
+        if has_any(t, "ski|alpin|alpine|gw|gripwalk|brake|pivot|jester|squire|griffon|strive|warden|attack") or any(b in combined_brand for b in SKI_ONLY_BRANDS):
+            return "skis", "Ski Bindings"
+        if "snowboard" in hint or "sale-bindings" in hint:
+            return "snowboards", "Snowboard Bindings"
+        return "skis", "Ski Bindings"
+
+    if has_any(t, "ski pole|ski poles|pole|poles|baton|bâton|batons|bâtons"):
+        return "skis", "Ski Poles"
+
+    # 6. Snowboards vs Skis
+    if has_any(t, "snowboard|snowboards|planche a neige|planche à neige"):
+        return "snowboards", "Snowboards"
+
+    if has_any(t, "ski|skis|ski alpin|skis alpins|all-mountain|freeride|carving|powder"):
+        if any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS) and not has_any(t, "ski|skis"):
+            return "snowboards", "Snowboards"
+        return "skis", "Skis"
+
+    # Brand-only fallback (e.g. "2023 BURTON 3D DEEP DAZE" or "Liberty Genesis 106")
+    if any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+        return "snowboards", "Snowboards"
+    if any(b in combined_brand for b in SKI_ONLY_BRANDS):
+        return "skis", "Skis"
+
+    return None
+
+
+def classify_product(
+    title_and_type: str,
+    full_text: str = "",
+    collection_hint: str = "",
+    vendor: str = "",
+) -> tuple[str, str]:
+    """Return (category, subcategory) prioritizing title+product_type over tags/collection."""
+    primary = _classify_from_text(title_and_type, vendor=vendor, hint=collection_hint)
+    if primary is not None:
+        return primary
+
+    if full_text:
+        secondary = _classify_from_text(full_text, vendor=vendor, hint=collection_hint)
+        if secondary is not None:
+            return secondary
+
+    if "snowboard" in collection_hint:
+        return "snowboards", "Snowboards"
+    if "ski" in collection_hint:
+        return "skis", "Skis"
     return "outerwear", "Winter Gear"
 
 
@@ -552,12 +671,14 @@ def parse_product(
     if discount_pct < MIN_DISCOUNT_PCT or savings < MIN_SAVINGS_CAD:
         return None
 
-    text = normalize_text(product)
-    if not is_relevant_snow_product(text, collection_hint):
+    title_and_type, full_text, vendor = extract_text_parts(product)
+    if not is_relevant_snow_product(title_and_type, full_text, collection_hint):
         return None
 
-    category, subcategory = classify_product(text, collection_hint)
-    gender = infer_gender(text)
+    category, subcategory = classify_product(
+        title_and_type, full_text=full_text, collection_hint=collection_hint, vendor=vendor
+    )
+    gender = infer_gender(title_and_type + " " + full_text)
     sizes = extract_sizes(product)
 
     images = product.get("images") or []
