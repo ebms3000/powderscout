@@ -2,8 +2,8 @@ name: Scrape Canadian Deals & Deploy to GitHub Pages
 
 on:
   schedule:
-    # Every 6 hours at minute 17 past the hour (avoids top-of-the-hour queue spikes)
-    - cron: '17 */6 * * *'
+    # Every 6 hours at minute 33 past the hour
+    - cron: '33 */6 * * *'
   workflow_dispatch:
   push:
     branches:
