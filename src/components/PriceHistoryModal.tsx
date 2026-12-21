@@ -1,6 +1,7 @@
 import { ExternalLink, MapPin, TrendingDown, X, Award } from 'lucide-react';
 import type { Deal } from '../types';
 import { formatCAD } from '../utils/format';
+import { getEffectiveDealPricing } from '../utils/sizeMatch';
 
 interface PriceHistoryModalProps {
   deal: Deal;
@@ -58,20 +59,22 @@ export function PriceHistoryModal({
     ? deal.price_history
     : [{ d: new Date().toISOString().slice(0, 10), p: deal.price }];
 
-  const chartPoints = [
-    { label: 'Original MSRP', price: deal.original_price, isMsrp: true },
-    ...history.map((pt) => ({ label: pt.d, price: pt.p, isMsrp: false })),
-  ];
+  const chartPoints = history.map((pt) => ({ label: pt.d, price: pt.p }));
 
-  const prices = chartPoints.map((c) => c.price);
+  const prices = [deal.original_price, ...chartPoints.map((c) => c.price)];
   const minPrice = Math.min(...prices) * 0.92;
-  const maxPrice = Math.max(...prices) * 1.04;
+  const maxPrice = Math.max(...prices) * 1.06;
   const range = Math.max(maxPrice - minPrice, 1);
 
   const width = 520;
   const height = 170;
   const padX = 28;
-  const padY = 20;
+  const padY = 22;
+
+  const regularPriceY =
+    height -
+    padY -
+    ((deal.original_price - minPrice) / range) * (height - padY * 2);
 
   const coords = chartPoints.map((pt, i) => {
     const x =
@@ -85,6 +88,8 @@ export function PriceHistoryModal({
 
   const polyline = coords.map((c) => `${c.x},${c.y}`).join(' ');
   const similar = findSimilarDeals(deal, allDeals);
+
+  const { hasMultiplePrices } = getEffectiveDealPricing(deal, '');
 
   return (
     <div
@@ -135,6 +140,11 @@ export function PriceHistoryModal({
                   {deal.brand}
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
+                  {hasMultiplePrices && (
+                    <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                      From
+                    </span>
+                  )}
                   <span className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
                     {formatCAD(deal.price)}
                   </span>
@@ -177,14 +187,18 @@ export function PriceHistoryModal({
                       In-stock sizes at {deal.retailer}:
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {deal.sizes.map((s) => (
-                        <span
-                          key={s}
-                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        >
-                          {s}
-                        </span>
-                      ))}
+                      {deal.sizes.map((s) => {
+                        const sp = deal.size_prices?.[s];
+                        return (
+                          <span
+                            key={s}
+                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            {s}
+                            {hasMultiplePrices && sp !== undefined ? ` · ${formatCAD(sp)}` : ''}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -223,41 +237,57 @@ export function PriceHistoryModal({
               <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full">
                 <line
                   x1={padX}
-                  y1={coords[0].y}
+                  y1={regularPriceY}
                   x2={width - padX}
-                  y2={coords[0].y}
+                  y2={regularPriceY}
                   stroke="currentColor"
                   strokeDasharray="4 4"
-                  className="text-slate-300 dark:text-slate-700"
+                  className="text-slate-400 dark:text-slate-600"
                 />
-                <polyline
-                  fill="none"
-                  stroke="#0284c7"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={polyline}
-                />
+                <text
+                  x={padX}
+                  y={Math.max(11, regularPriceY - 6)}
+                  textAnchor="start"
+                  className="fill-slate-500 font-mono text-[10px] font-medium dark:fill-slate-400"
+                >
+                  Regular price: {formatCAD(deal.original_price)}
+                </text>
+                {coords.length > 1 && (
+                  <polyline
+                    fill="none"
+                    stroke="#0284c7"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    points={polyline}
+                  />
+                )}
                 {coords.map((c, idx) => (
                   <g key={`${c.label}-${idx}`}>
                     <circle
                       cx={c.x}
                       cy={c.y}
-                      r={c.isMsrp ? 4 : 4.5}
+                      r={4.5}
                       className={
-                        c.isMsrp
-                          ? 'fill-slate-400'
-                          : idx === coords.length - 1
-                            ? 'fill-emerald-500 stroke-white stroke-2'
-                            : 'fill-sky-600 stroke-white stroke-1'
+                        idx === coords.length - 1
+                          ? 'fill-emerald-500 stroke-white stroke-2'
+                          : 'fill-sky-600 stroke-white stroke-1'
                       }
                     />
                     {(idx === 0 || idx === coords.length - 1 || coords.length <= 5) && (
                       <text
                         x={c.x}
-                        y={Math.max(12, c.y - 9)}
-                        textAnchor={idx === 0 ? 'start' : idx === coords.length - 1 ? 'end' : 'middle'}
-                        className="fill-slate-600 font-mono text-[10px] font-semibold dark:fill-slate-300"
+                        y={Math.min(height - 4, c.y + 15)}
+                        textAnchor={
+                          coords.length === 1
+                            ? 'middle'
+                            : idx === 0
+                              ? 'start'
+                              : idx === coords.length - 1
+                                ? 'end'
+                                : 'middle'
+                        }
+                        className="fill-slate-700 font-mono text-[10px] font-semibold dark:fill-slate-200"
                       >
                         {formatCAD(c.price)}
                       </text>
@@ -266,7 +296,7 @@ export function PriceHistoryModal({
                 ))}
               </svg>
               <div className="flex justify-between px-2 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                <span>MSRP ({formatCAD(deal.original_price)})</span>
+                <span>First tracked ({history[0].d})</span>
                 <span>Latest ({history[history.length - 1].d})</span>
               </div>
             </div>

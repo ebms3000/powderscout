@@ -18,6 +18,7 @@ export interface Deal {
   savings: number;
   currency: 'CAD';
   sizes: string[];
+  size_prices?: Record<string, number>;
   image: string;
   url: string;
   retailer_id: string;

@@ -1,6 +1,7 @@
 import { Bookmark, ExternalLink, LineChart, TrendingDown, Award } from 'lucide-react';
 import type { Deal } from '../types';
 import { formatCAD } from '../utils/format';
+import { getEffectiveDealPricing, matchesSizeQuery } from '../utils/sizeMatch';
 
 interface DealCardProps {
   deal: Deal;
@@ -19,19 +20,22 @@ export function DealCard({
   onToggleSave,
   onOpenHistory,
 }: DealCardProps) {
+  const { price, originalPrice, discountPct, hasMultiplePrices } =
+    getEffectiveDealPricing(deal, sizeQuery);
+
   const droppedSinceSaved =
-    isSaved && savedPrice !== undefined && deal.price < savedPrice
-      ? Math.round((savedPrice - deal.price) * 100) / 100
+    isSaved && savedPrice !== undefined && price < savedPrice
+      ? Math.round((savedPrice - price) * 100) / 100
       : 0;
 
   const badgeColor =
-    deal.discount_pct >= 50
+    discountPct >= 50
       ? 'bg-emerald-600 text-white'
-      : deal.discount_pct >= 35
+      : discountPct >= 35
         ? 'bg-rose-600 text-white'
         : 'bg-slate-900 text-white dark:bg-sky-600';
 
-  const normalizedSizeQuery = sizeQuery.trim().toLowerCase();
+  const hasSizeQuery = sizeQuery.trim().length > 0;
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-700">
@@ -54,7 +58,7 @@ export function DealCard({
           <span
             className={`inline-flex items-center rounded-lg px-2 py-0.5 font-mono text-xs font-bold shadow-xs ${badgeColor}`}
           >
-            -{deal.discount_pct}%
+            -{discountPct}%
           </span>
           {(deal.recent_drop ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs">
@@ -125,12 +129,12 @@ export function DealCard({
           {deal.sizes.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1">
               {deal.sizes.slice(0, 5).map((sz) => {
-                const isMatch =
-                  normalizedSizeQuery.length > 0 &&
-                  sz.toLowerCase().includes(normalizedSizeQuery);
+                const isMatch = hasSizeQuery && matchesSizeQuery(sz, sizeQuery);
+                const sizePrice = deal.size_prices?.[sz];
                 return (
                   <span
                     key={sz}
+                    title={sizePrice !== undefined ? `${sz}: ${formatCAD(sizePrice)} CAD` : sz}
                     className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${
                       isMatch
                         ? 'bg-sky-600 text-white'
@@ -159,13 +163,18 @@ export function DealCard({
 
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
+              {hasMultiplePrices && (
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  From
+                </span>
+              )}
               <span className="font-mono text-lg font-bold text-slate-900 dark:text-white">
-                {formatCAD(deal.price)}
+                {formatCAD(price)}
               </span>
               <span className="text-[10px] font-semibold text-slate-400">CAD</span>
             </div>
             <span className="font-mono text-xs text-slate-400 line-through">
-              {formatCAD(deal.original_price)}
+              {formatCAD(originalPrice)}
             </span>
           </div>
 

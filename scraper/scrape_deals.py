@@ -33,9 +33,11 @@ PER_REQUEST_DELAY_SEC = 1.0
 MIN_DISCOUNT_PCT = 10
 MIN_SAVINGS_CAD = 5.0
 MAX_PAGES_PER_FEED = 2
+MAX_DISCOVERED_COLLECTIONS = 5
 HISTORY_MAX_POINTS = 30
 HISTORY_PRUNE_DAYS = 45
-MAX_OUTPUT_DEALS = 4500
+MAX_OUTPUT_DEALS = 6000
+MIN_LOWEST_SEEN_DAYS = 7
 
 
 @dataclass
@@ -47,6 +49,7 @@ class RetailerConfig:
     city: str
     collections: list[str] = field(default_factory=list)
     also_products_pages: int = 0
+    vendor_aliases: list[str] = field(default_factory=list)
 
 
 RETAILERS: list[RetailerConfig] = [
@@ -58,6 +61,7 @@ RETAILERS: list[RetailerConfig] = [
         province="BC",
         city="Vancouver",
         collections=["ski-sale", "backcountry-sale", "jackets-sale", "pants-bibs-sale", "gear-sale"],
+        vendor_aliases=["comor - go play outside", "comor"],
     ),
     RetailerConfig(
         id="boardroom",
@@ -90,6 +94,43 @@ RETAILERS: list[RetailerConfig] = [
         province="BC",
         city="Penticton",
         collections=["boxing-week-2024-sale-hardgoods", "mid-winter-sale-2025", "clearance-1"],
+        vendor_aliases=["freeride"],
+    ),
+    RetailerConfig(
+        id="mtwaddingtons",
+        name="Mt. Waddington's",
+        base_url="https://mtwaddingtons.com",
+        province="BC",
+        city="Chilliwack",
+        collections=["winter-25-26-sale", "black-friday-ski-snow"],
+        also_products_pages=1,
+    ),
+    RetailerConfig(
+        id="skookumgear",
+        name="Skookum Gear",
+        base_url="https://skookumgear.ca",
+        province="BC",
+        city="Revelstoke",
+        collections=["sale-ski-snowboard", "sale"],
+        also_products_pages=1,
+    ),
+    RetailerConfig(
+        id="thedestination",
+        name="The Destination",
+        base_url="https://thedestination.ca",
+        province="BC",
+        city="North Vancouver",
+        collections=["sale"],
+        also_products_pages=1,
+    ),
+    RetailerConfig(
+        id="pacificboarder",
+        name="Pacific Boarder",
+        base_url="https://www.pacificboarder.com",
+        province="BC",
+        city="Vancouver",
+        collections=["snow-outerwear-sale", "snow-jackets-sale"],
+        also_products_pages=1,
     ),
     # --- Alberta ---
     RetailerConfig(
@@ -160,6 +201,24 @@ RETAILERS: list[RetailerConfig] = [
         city="Edmonton",
         collections=["sale"],
         also_products_pages=2,
+    ),
+    RetailerConfig(
+        id="skiuphill",
+        name="SkiUphill",
+        base_url="https://skiuphill.ca",
+        province="AB",
+        city="Canmore",
+        collections=["sale-skis", "sale-ski-boots", "sale-ski-bindings", "sale-climbing-skins"],
+        also_products_pages=1,
+    ),
+    RetailerConfig(
+        id="sundance",
+        name="Sundance Ski & Snowboard",
+        base_url="https://sundanceskishop.com",
+        province="AB",
+        city="Edmonton",
+        collections=["25-sale-on-sale"],
+        also_products_pages=1,
     ),
     # --- Ontario ---
     RetailerConfig(
@@ -233,6 +292,15 @@ RETAILERS: list[RetailerConfig] = [
         collections=["clearance"],
         also_products_pages=1,
     ),
+    RetailerConfig(
+        id="bushtukah",
+        name="Bushtukah",
+        base_url="https://bushtukah.com",
+        province="ON",
+        city="Ottawa",
+        collections=["all-helmet-and-protection-deals", "all-insulated-outerwear-deals"],
+        also_products_pages=1,
+    ),
     # --- Quebec ---
     RetailerConfig(
         id="prfo",
@@ -282,6 +350,36 @@ RETAILERS: list[RetailerConfig] = [
         collections=[],
         also_products_pages=2,
     ),
+    RetailerConfig(
+        id="adrenaline",
+        name="Boutique Adrenaline",
+        base_url="https://www.boutiqueadrenaline.com",
+        province="QC",
+        city="Terrebonne",
+        collections=["gloves-and-mitts-sale", "2027-bindings-on-sale"],
+        also_products_pages=1,
+        vendor_aliases=["boutique adrenaline", "adrenaline"],
+    ),
+    RetailerConfig(
+        id="garceau",
+        name="Boutique Garceau",
+        base_url="https://boutiquegarceau.com",
+        province="QC",
+        city="Saint-Donat",
+        collections=["liquidation-skis", "liquidation-snowboards", "liquidation-bottes-de-skis"],
+        also_products_pages=1,
+        vendor_aliases=["boutique garceau", "garceau"],
+    ),
+    RetailerConfig(
+        id="empire",
+        name="Empire",
+        base_url="https://thinkempire.com",
+        province="QC",
+        city="Boucherville",
+        collections=["flash-sale-selected-goggles-wt22"],
+        also_products_pages=2,
+        vendor_aliases=["empire", "thinkempire"],
+    ),
     # --- Nova Scotia (Atlantic Canada) ---
     RetailerConfig(
         id="trailshop",
@@ -323,7 +421,8 @@ HARD_EXCLUDE_RE = re.compile(
     r"paddle board|inflatable paddle|stand up paddle|"
     r"t-shirt|t-shirts|t shirt|tshirt|tee|tees|polo|polos|tank|tank top|"
     r"short|shorts|jeans|chino|chinos|dress|skirt|"
-    r"baseball cap|snapback|trucker hat|sunglasses|water bottle|sticker|keychain"
+    r"baseball cap|snapback|trucker hat|tilley|sunglasses|water bottle|sticker|keychain|"
+    r"shoe lace|shoe laces|shoelace|shoelaces|trekking"
     r")\b",
     re.IGNORECASE,
 )
@@ -344,6 +443,7 @@ INCLUDE_SNOW_RE = re.compile(
     r"snowboard boot|snowboard boots|ski boot|ski boots|step on|step-on|"
     r"mitten|mittens|mitt|mitts|ski glove|snow glove|gloves|"
     r"base layer|baselayer|merino|balaclava|neck warmer|gaiter|ski sock|ski socks|"
+    r"sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|"
     r"ski bag|board bag|wax|tuning|ski pole|ski poles|"
     r"planche|botte|bottes|fixation|fixations|casque|casques|lunette|lunettes|"
     r"manteau|pantalon|salopette|hors-piste|alpin|alpins|baton|bâton|batons|bâtons"
@@ -352,17 +452,178 @@ INCLUDE_SNOW_RE = re.compile(
 )
 
 SNOWBOARD_ONLY_BRANDS = {
-    "burton", "union", "deeluxe", "thirtytwo", "32", "rome", "nitro", "nidecker",
-    "bent metal", "flux", "now", "drake", "jones", "arbor", "capita", "lib tech",
-    "gnu", "bataleon", "yes", "k2 snow", "ride snowboards",
+    "burton", "union", "union binding company", "deeluxe", "thirtytwo", "thirty-two",
+    "32", "rome", "nitro", "nidecker", "bent metal", "flux", "now", "drake",
+    "northwave drake", "jones", "jones snowboards", "arbor", "capita", "lib tech",
+    "gnu", "bataleon", "yes", "yes snowboards", "k2 snowboards", "k2 snow",
+    "ride snowboards", "salomon snowboards", "sims", "endeavor", "endeavor design inc",
+    "never summer", "public", "slash", "forum", "amplid", "cardiff", "gentemstick",
+    "korua", "lobster", "united shapes", "vimana", "whitespace", "wired",
+    "gee snowboards", "allian", "nobaday",
 }
 
 SKI_ONLY_BRANDS = {
     "atomic", "fischer", "tecnica", "lange", "dalbello", "nordica", "look",
     "marker", "tyrolia", "armada", "dynafit", "scarpa", "volkl", "völkl",
     "blizzard", "black crows", "faction", "icelantic", "liberty", "moment",
-    "on3p", "4frnt", "rossignol", "elan", "stockli", "dps", "scott",
+    "on3p", "4frnt", "rossignol", "elan", "stockli", "stöckli", "dps", "scott",
+    "line", "line skis", "kastle", "dynastar", "roxa", "full tilt", "phaenom",
 }
+
+BRAND_ALIASES: dict[str, str] = {
+    "32": "ThirtyTwo",
+    "thirty-two": "ThirtyTwo",
+    "thirtytwo": "ThirtyTwo",
+    "airblaster": "Airblaster",
+    "arbor": "Arbor",
+    "arc'teryx": "Arc'teryx",
+    "arcteryx": "Arc'teryx",
+    "armada": "Armada",
+    "atlas": "Atlas",
+    "atomic": "Atomic",
+    "autumn": "Autumn",
+    "bataleon": "Bataleon",
+    "bca": "BCA",
+    "bcg": "BCG",
+    "beyond medals": "Beyond Medals",
+    "black crows": "Black Crows",
+    "blizzard": "Blizzard",
+    "bula": "Bula",
+    "burton": "Burton",
+    "capita": "CAPiTA",
+    "d.o.p.e.": "Dope",
+    "dope": "Dope",
+    "dakine": "Dakine",
+    "dalbello": "Dalbello",
+    "dc": "DC",
+    "dimito": "Dimito",
+    "dps": "DPS",
+    "dynastar": "Dynastar",
+    "elan": "Elan",
+    "endeavor": "Endeavor",
+    "endeavor design inc": "Endeavor",
+    "exel": "Exel",
+    "faction": "Faction",
+    "fischer": "Fischer",
+    "forum": "Forum",
+    "g3": "G3",
+    "gnu": "GNU",
+    "golovejoy": "Golovejoy",
+    "head": "Head",
+    "howl": "HOWL",
+    "jemi": "JEMI",
+    "jones": "Jones",
+    "jones snowboards": "Jones",
+    "k2": "K2",
+    "k2 canada inc.": "K2",
+    "k2 snowboards": "K2",
+    "l1": "L1",
+    "lange": "Lange",
+    "le bent": "Le Bent",
+    "lib tech": "Lib Tech",
+    "line": "Line",
+    "line skis": "Line",
+    "lowa": "Lowa",
+    "mdxone": "Mdxone",
+    "mutu armour": "MUTU Armour",
+    "nidecker": "Nidecker",
+    "nitro": "Nitro",
+    "nomadik": "Nomadik",
+    "nordica": "Nordica",
+    "norrona": "Norrøna",
+    "norrøna": "Norrøna",
+    "one way": "One Way",
+    "oneway": "One Way",
+    "picture": "Picture",
+    "picture organic clothing": "Picture",
+    "pit viper": "Pit Viper",
+    "pit vipers": "Pit Viper",
+    "poc": "POC",
+    "pomt": "POMT",
+    "public": "PUBLIC",
+    "rauo": "RAUO",
+    "rh+": "RH+",
+    "ride": "Ride",
+    "rome": "Rome",
+    "rossignol": "Rossignol",
+    "roxa": "Roxa",
+    "salomon": "Salomon",
+    "salomon snowboards": "Salomon",
+    "scott": "Scott",
+    "sims": "Sims",
+    "slash": "Slash",
+    "smartwool": "Smartwool",
+    "smith": "Smith",
+    "smith optics": "Smith",
+    "souvenir": "Souvenir",
+    "spy": "Spy",
+    "spy optic": "Spy",
+    "stockli": "Stöckli",
+    "stöckli": "Stöckli",
+    "tecnica": "Tecnica",
+    "the north face": "The North Face",
+    "thermic": "Therm-ic",
+    "therm-ic": "Therm-ic",
+    "tsg": "TSG",
+    "union": "Union",
+    "union binding company": "Union",
+    "vans": "Vans",
+    "volcom": "Volcom",
+    "volkl": "Völkl",
+    "völkl": "Völkl",
+    "whitespace": "Whitespace",
+    "xsummer": "XSUMMER",
+    "yes": "Yes",
+    "yes snowboards": "Yes",
+}
+
+KNOWN_BRANDS_FOR_TITLE: list[str] = sorted(
+    {
+        *BRAND_ALIASES.keys(),
+        *SNOWBOARD_ONLY_BRANDS,
+        *SKI_ONLY_BRANDS,
+        "airhole", "alpina", "anon", "ashbury", "auclair", "barbour", "bern",
+        "billabong", "black diamond", "bogner", "bridgedale", "coal", "colltex",
+        "descente", "devold", "dragon", "dynafit", "eivy", "electric", "fix",
+        "flylow", "giro", "goski", "helly hansen", "hillsound", "holden",
+        "holmenkol", "hot chillys", "icebreaker", "icelantic", "indyeva",
+        "karakoram", "karbon", "kari traa", "kombi", "komperdell",
+        "krimson klover", "leki", "level", "mammut", "mons royale",
+        "mountain hardwear", "oakley", "obermeyer", "orage", "ortovox",
+        "patagonia", "peak performance", "pomoca", "pro-tec", "protest",
+        "quiksilver", "rab", "reima", "rip curl", "roxy", "sandbox", "sidas",
+        "spyder", "stance", "sunice", "sweet protection", "swix", "toko",
+        "topo designs", "transform",
+    },
+    key=len,
+    reverse=True,
+)
+
+SALE_COLLECTION_RE = re.compile(
+    r"(sale|sales|clearance|outlet|promo|promotion|liquidation|solde|soldes|vente|"
+    r"rabais|deal|deals|closeout|markdown|boxing|black[-_ ]?friday|bfcm|"
+    r"end[-_ ]?of[-_ ]?(?:season|winter)|almost[-_ ]?gone|final[-_ ]?sale|\d+[-_ ]?off)",
+    re.IGNORECASE,
+)
+
+NON_SALE_COLLECTION_RE = re.compile(
+    r"(\bnon[-_ ]?sale\b|no[-_ ]?sale|\bobsolete\b)",
+    re.IGNORECASE,
+)
+
+NON_SNOW_COLLECTION_RE = re.compile(
+    r"\b(bike|bikes|cycling|mtb|skate|skateboard|decks|wake|wakesurf|surf|"
+    r"sup|paddle|kite|swim|bikini|footwear-sale|shoe-sale|shoes|"
+    r"camping-outlet|climbing-outlet|furniture|tent|summer)\b",
+    re.IGNORECASE,
+)
+
+SNOW_COLLECTION_RE = re.compile(
+    r"(snow|ski|board|split|outerwear|winter|hiver|planche|botte|fixation|"
+    r"goggle|lunette|helmet|casque|backcountry|touring|boot|binding|jacket|"
+    r"pant|bib|glove|mitten|layer)",
+    re.IGNORECASE,
+)
 
 
 def has_any(text: str, *patterns: str) -> bool:
@@ -370,6 +631,41 @@ def has_any(text: str, *patterns: str) -> bool:
         if re.search(rf"\b(?:{pat})\b", text, re.IGNORECASE):
             return True
     return False
+
+
+def vendor_matches_brand_set(vendor: str, brand_set: set[str]) -> bool:
+    v = vendor.strip().lower()
+    if not v:
+        return False
+    for b in brand_set:
+        if re.search(rf"\b{re.escape(b)}\b", v):
+            return True
+    return False
+
+
+def normalize_brand(vendor: str, title: str, retailer: RetailerConfig | None = None) -> str:
+    raw = re.sub(r"\s+", " ", vendor or "").strip()
+    lower = raw.lower()
+
+    is_shop_vendor = not lower or lower == "unknown"
+    if retailer is not None and not is_shop_vendor:
+        shop_names = {
+            retailer.name.lower(),
+            *[a.lower() for a in retailer.vendor_aliases],
+        }
+        if lower in shop_names or any(sn in lower for sn in shop_names if len(sn) >= 5):
+            is_shop_vendor = True
+
+    if is_shop_vendor:
+        title_clean = re.sub(r"^\s*20\d{2}(?:/\d{2})?\s+", "", title or "").strip()
+        for candidate in KNOWN_BRANDS_FOR_TITLE:
+            if re.search(rf"\b{re.escape(candidate)}\b", title_clean, re.IGNORECASE):
+                return BRAND_ALIASES.get(candidate, candidate.title())
+        return raw or "Unknown"
+
+    if lower in BRAND_ALIASES:
+        return BRAND_ALIASES[lower]
+    return raw
 
 
 def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
@@ -407,8 +703,8 @@ def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
     return None, last_code
 
 
-def extract_text_parts(product: dict[str, Any]) -> tuple[str, str, str]:
-    """Return (title_and_type, full_text, vendor)."""
+def extract_text_parts(product: dict[str, Any]) -> tuple[str, str, str, str, str]:
+    """Return (title, title_and_type, tags_and_type, full_text, vendor)."""
     title = str(product.get("title") or "")
     ptype = str(product.get("product_type") or "")
     vendor = str(product.get("vendor") or "")
@@ -416,8 +712,9 @@ def extract_text_parts(product: dict[str, Any]) -> tuple[str, str, str]:
     tags_str = tags if isinstance(tags, str) else " ".join(str(t) for t in tags)
 
     title_and_type = f"{title} {ptype}".lower()
+    tags_and_type = f"{ptype} {tags_str}".lower()
     full_text = f"{title} {ptype} {vendor} {tags_str}".lower()
-    return title_and_type, full_text, vendor.lower()
+    return title.lower(), title_and_type, tags_and_type, full_text, vendor.lower()
 
 
 def is_relevant_snow_product(
@@ -428,23 +725,18 @@ def is_relevant_snow_product(
     if not full_text:
         full_text = title_and_type
 
-    # Hard exclude summer/casual/non-snow gear appearing in title or product_type
     if HARD_EXCLUDE_RE.search(title_and_type):
-        # Allow padded ski/snowboard crash shorts or ski shorts only if explicitly ski/snowboard
         if not has_any(title_and_type, "ski short|snowboard short|impact short|padded short|snow short"):
             return False
 
-    # Reject casual winter walking boots (Bogs, Sorel, etc.) unless ski/snowboard boot
     if CASUAL_FOOTWEAR_RE.search(title_and_type) and not has_any(
         title_and_type, "ski boot|snowboard boot|touring boot|botte de ski|botte de planche"
     ):
         return False
 
-    # Must show a genuine snow signal in title+type, or in tags/collection if title+type isn't casual apparel
     if INCLUDE_SNOW_RE.search(title_and_type):
         return True
 
-    # Allow items in explicitly snow collections only if title+type isn't obviously casual clothing
     if collection_hint and INCLUDE_SNOW_RE.search(f"{full_text} {collection_hint}"):
         if has_any(title_and_type, "sweater|hoodie|sweatshirt|crewneck|flannel|hat|cap|shoe|shoes"):
             return False
@@ -458,7 +750,7 @@ def _classify_from_text(
     vendor: str = "",
     hint: str = "",
 ) -> tuple[str, str] | None:
-    # 1. Backcountry & Avalanche Safety hardware (must be explicit hardware/safety, NOT jackets!)
+    # 1. Backcountry & Avalanche Safety hardware
     if has_any(t, "beacon|transceiver|avalanche|avy|airbag|shovel|probe|rescue package|snow thermometer"):
         if not has_any(t, "jacket|pant|bib|anorak|hoodie|beanie"):
             return "backcountry", "Avalanche Safety"
@@ -476,22 +768,27 @@ def _classify_from_text(
     if has_any(t, "touring ski|alpine touring|at boot|touring boot|tech binding|pin binding|at binding|backcountry ski|ski crampon|crampon"):
         return "backcountry", "Touring Gear"
 
-    # 2. Bags, Cases & Tuning (before goggles/skis/boards so "Goggle Stash" or "Ski Bag" stays Bags & Packs)
-    if has_any(t, "goggle stash|goggle case|boot bag|ski bag|board bag|snowboard bag|backpack|pack|duffel|duffle|rack"):
-        if not has_any(t, "airbag|avalanche"):
+    # 2. Bags, Cases & Tuning (before goggles/skis/boards)
+    if has_any(t, "bag|bags|sleeve|sleeves|stash|goggle case|boot case|backpack|backpacks|duffel|duffle|ski rack|board rack") or (
+        has_any(t, "pack") and not has_any(t, "airbag|avalanche|package|sock|socks|2-pack|3-pack|4-pack|multi-pack")
+    ):
+        if not has_any(t, "airbag|avalanche|package"):
             return "outerwear", "Bags & Packs"
 
-    if has_any(t, "wax|tuning|scraper|waxing iron|ski vise|edger|p-tex|ptex|stomp pad"):
+    if has_any(t, "wax|tuning|scraper|waxing iron|ski vise|edger|p-tex|ptex|stomp pad|deodorizer|anti-fog|antifog"):
         return "outerwear", "Tuning & Tools"
 
-    # 3. Helmets ALWAYS before Goggles (handles visor helmets and goggle-compatibility tags)
+    if has_any(t, "spray") and not has_any(t, "spray tray|snowboard"):
+        return "outerwear", "Tuning & Tools"
+
+    # 3. Helmets ALWAYS before Goggles
     if has_any(t, "helmet|helmets|casque|casques"):
         return "outerwear", "Helmets"
 
     if has_any(t, "goggle|goggles|lunette|lunettes|replacement lens|spare lens|goggle lens|écran"):
         return "outerwear", "Goggles & Lenses"
 
-    # 4. Outerwear & Softgoods BEFORE Skis/Snowboards (so "Ski & Snowboard Jacket" -> Jackets!)
+    # 4. Outerwear & Softgoods BEFORE Skis/Snowboards
     if has_any(t, "glove|gloves|mitten|mittens|mitt|mitts|gant|gants|mitaine|mitaines"):
         return "outerwear", "Gloves & Mitts"
 
@@ -499,7 +796,7 @@ def _classify_from_text(
         return "outerwear", "Pants & Bibs"
     if has_any(t, "pant|pants") and (
         has_any(t, "snow|ski|snowboard|gore-tex|insulated|shell|2l|3l|waterproof|winter|surf|tweaker|corduroy")
-        or any(b in f"{vendor} {t} {hint}".lower() for b in SNOWBOARD_ONLY_BRANDS | SKI_ONLY_BRANDS)
+        or vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS | SKI_ONLY_BRANDS)
     ):
         return "outerwear", "Pants & Bibs"
 
@@ -511,18 +808,19 @@ def _classify_from_text(
     if has_any(
         t,
         "base layer|baselayer|midlayer|mid layer|fleece|merino|balaclava|neck warmer|gaiter|neck tube|"
-        "beanie|toque|tuque|pom|ski sock|ski socks|snowboard sock|snowboard socks|bas de ski|chaussette|"
+        "beanie|toque|tuque|pom|sock|socks|chaussette|chaussettes|bas de ski|"
+        "sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|sweatshirt|pullover|knit|"
         "tight|tights|legging|leggings|thermal"
     ):
         return "outerwear", "Layers & Socks"
 
-    # 5. Boots, Bindings, Poles (BEFORE Skis / Snowboards!)
-    combined_brand = f"{vendor} {t} {hint}".lower()
-
-    if has_any(t, "boot|boots|botte|bottes"):
-        if has_any(t, "snowboard|step on|step-on|planche|boa.*snow") or any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+    # 5. Boots, Bindings, Poles (BEFORE Skis / Snowboards)
+    if has_any(t, "boot|boots|botte|bottes") or (
+        has_any(t, "boa") and has_any(t, "sj|lace|dialogue|launch|approach|echo")
+    ):
+        if has_any(t, "snowboard|step on|step-on|planche|boa.*snow|sj|dialogue|launch|approach|echo") or vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS):
             return "snowboards", "Snowboard Boots"
-        if has_any(t, "ski|alpin|alpine|mondo|gripwalk|gw") or any(b in combined_brand for b in SKI_ONLY_BRANDS):
+        if has_any(t, "ski|alpin|alpine|mondo|gripwalk|gw") or vendor_matches_brand_set(vendor, SKI_ONLY_BRANDS):
             return "skis", "Ski Boots"
         if "snowboard" in hint:
             return "snowboards", "Snowboard Boots"
@@ -531,9 +829,9 @@ def _classify_from_text(
         return "skis", "Ski Boots"
 
     if has_any(t, "binding|bindings|fixation|fixations|step on|step-on|brake|brakes"):
-        if has_any(t, "snowboard|step on|step-on|planche") or any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+        if has_any(t, "snowboard|step on|step-on|planche") or vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS):
             return "snowboards", "Snowboard Bindings"
-        if has_any(t, "ski|alpin|alpine|gw|gripwalk|brake|pivot|jester|squire|griffon|strive|warden|attack") or any(b in combined_brand for b in SKI_ONLY_BRANDS):
+        if has_any(t, "ski|alpin|alpine|gw|gripwalk|brake|pivot|jester|squire|griffon|strive|warden|attack") or vendor_matches_brand_set(vendor, SKI_ONLY_BRANDS):
             return "skis", "Ski Bindings"
         if "snowboard" in hint or "sale-bindings" in hint:
             return "snowboards", "Snowboard Bindings"
@@ -547,14 +845,14 @@ def _classify_from_text(
         return "snowboards", "Snowboards"
 
     if has_any(t, "ski|skis|ski alpin|skis alpins|all-mountain|freeride|carving|powder"):
-        if any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS) and not has_any(t, "ski|skis"):
+        if vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS) and not has_any(t, "ski|skis"):
             return "snowboards", "Snowboards"
         return "skis", "Skis"
 
-    # Brand-only fallback (e.g. "2023 BURTON 3D DEEP DAZE" or "Liberty Genesis 106")
-    if any(b in combined_brand for b in SNOWBOARD_ONLY_BRANDS):
+    # Vendor-only whole-word fallback (e.g. "SIMS UAP 2025", "2023 BURTON 3D DEEP DAZE")
+    if vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS):
         return "snowboards", "Snowboards"
-    if any(b in combined_brand for b in SKI_ONLY_BRANDS):
+    if vendor_matches_brand_set(vendor, SKI_ONLY_BRANDS):
         return "skis", "Skis"
 
     return None
@@ -583,18 +881,35 @@ def classify_product(
     return "outerwear", "Winter Gear"
 
 
-def infer_gender(text: str) -> str:
-    t = f" {text.lower()} "
-    if any(w in t for w in (" women", " womens", " women's", " femme", " ladies", " wmns", " w's")):
-        return "Women"
-    if any(w in t for w in (" men ", " mens ", " men's", " homme", " m's")):
-        return "Men"
-    if any(w in t for w in (" kids", " youth", " junior", " jr ", " enfant", " toddler", " boys", " girls")):
+def _gender_from_text(text: str) -> str | None:
+    if has_any(text, "unisex|unisexe"):
+        return "Unisex"
+    if has_any(text, "kids|kid|kid's|youth|junior|jr|enfant|enfants|toddler|boys|boy's|girls|girl's"):
         return "Kids"
+    has_women = has_any(text, "women|womens|women's|woman|femme|femmes|ladies|lady|wmns|w's")
+    has_men = has_any(text, "men|mens|men's|homme|hommes|m's")
+    if has_women and has_men:
+        return "Unisex"
+    if has_women:
+        return "Women"
+    if has_men:
+        return "Men"
+    return None
+
+
+def infer_gender(title: str, tags_and_type: str = "") -> str:
+    """Trust title first; fall back to tags/product_type only when title has no gender cue."""
+    from_title = _gender_from_text(title)
+    if from_title is not None:
+        return from_title
+    if tags_and_type:
+        from_tags = _gender_from_text(tags_and_type)
+        if from_tags is not None:
+            return from_tags
     return "Unisex"
 
 
-def extract_sizes(product: dict[str, Any]) -> list[str]:
+def extract_sizes_and_prices(product: dict[str, Any]) -> tuple[list[str], dict[str, float]]:
     options = product.get("options") or []
     size_idx: int | None = None
     for idx, opt in enumerate(options):
@@ -608,7 +923,7 @@ def extract_sizes(product: dict[str, Any]) -> list[str]:
             size_idx = 0
 
     sizes: list[str] = []
-    seen: set[str] = set()
+    size_prices: dict[str, float] = {}
     for v in product.get("variants") or []:
         if not v.get("available", False):
             continue
@@ -623,10 +938,21 @@ def extract_sizes(product: dict[str, Any]) -> list[str]:
             val = str(v.get(f"option{size_idx + 1}") or "").strip()
         else:
             val = str(v.get("title") or "").strip()
-        if val and val.lower() != "default title" and val not in seen:
-            seen.add(val)
-            sizes.append(val)
-    return sizes[:12]
+        if val and val.lower() != "default title":
+            rounded = round(price, 2)
+            if val not in size_prices:
+                if len(sizes) >= 12:
+                    continue
+                sizes.append(val)
+                size_prices[val] = rounded
+            else:
+                size_prices[val] = min(size_prices[val], rounded)
+    return sizes, size_prices
+
+
+def extract_sizes(product: dict[str, Any]) -> list[str]:
+    sizes, _ = extract_sizes_and_prices(product)
+    return sizes
 
 
 def clean_image_url(url: str | None) -> str | None:
@@ -671,15 +997,15 @@ def parse_product(
     if discount_pct < MIN_DISCOUNT_PCT or savings < MIN_SAVINGS_CAD:
         return None
 
-    title_and_type, full_text, vendor = extract_text_parts(product)
+    title_lower, title_and_type, tags_and_type, full_text, vendor_lower = extract_text_parts(product)
     if not is_relevant_snow_product(title_and_type, full_text, collection_hint):
         return None
 
     category, subcategory = classify_product(
-        title_and_type, full_text=full_text, collection_hint=collection_hint, vendor=vendor
+        title_and_type, full_text=full_text, collection_hint=collection_hint, vendor=vendor_lower
     )
-    gender = infer_gender(title_and_type + " " + full_text)
-    sizes = extract_sizes(product)
+    gender = infer_gender(title_lower, tags_and_type)
+    sizes, size_prices = extract_sizes_and_prices(product)
 
     images = product.get("images") or []
     img_url = clean_image_url(images[0].get("src")) if images else None
@@ -691,9 +1017,9 @@ def parse_product(
         return None
 
     title = re.sub(r"\s+", " ", str(product.get("title") or "")).strip()
-    brand = re.sub(r"\s+", " ", str(product.get("vendor") or "")).strip() or "Unknown"
+    brand = normalize_brand(str(product.get("vendor") or ""), title, retailer)
 
-    return {
+    deal: dict[str, Any] = {
         "id": f"{retailer.id}:{product.get('id')}",
         "title": title,
         "brand": brand,
@@ -713,33 +1039,103 @@ def parse_product(
         "province": retailer.province,
         "city": retailer.city,
     }
+    if size_prices:
+        deal["size_prices"] = size_prices
+    return deal
+
+
+def select_sale_collections(collections: list[dict[str, Any]]) -> list[str]:
+    """Select active snow-relevant sale collections from /collections.json metadata."""
+    scored: list[tuple[int, int, str]] = []
+    for c in collections:
+        handle = str(c.get("handle") or "").strip().lower()
+        title = str(c.get("title") or "").strip().lower()
+        cnt = int(c.get("products_count") or 0)
+        if not handle or cnt <= 0:
+            continue
+        combined = f"{handle} {title}"
+        if NON_SALE_COLLECTION_RE.search(combined):
+            continue
+        if not SALE_COLLECTION_RE.search(combined):
+            continue
+        if NON_SNOW_COLLECTION_RE.search(combined) and not SNOW_COLLECTION_RE.search(combined):
+            continue
+
+        is_snow = 1 if SNOW_COLLECTION_RE.search(combined) else 0
+        # Prefer snow-specific sale collections of reasonable size first
+        size_penalty = 0 if cnt <= 4000 else -1
+        scored.append((is_snow + size_penalty, cnt, handle))
+
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    seen: set[str] = set()
+    result: list[str] = []
+    for _, _, h in scored:
+        if h not in seen:
+            seen.add(h)
+            result.append(h)
+            if len(result) >= MAX_DISCOVERED_COLLECTIONS:
+                break
+    return result
+
+
+def discover_sale_collections(retailer: RetailerConfig) -> tuple[list[str], bool]:
+    """Discover sale collections from /collections.json, falling back to configured handles."""
+    discovered_raw: list[dict[str, Any]] = []
+    rate_limited = False
+
+    for page in (1, 2):
+        url = f"{retailer.base_url}/collections.json?limit=250&page={page}"
+        data, status_code = fetch_json(url)
+        time.sleep(PER_REQUEST_DELAY_SEC)
+        if status_code == 429:
+            rate_limited = True
+            break
+        if not data:
+            break
+        cols = data.get("collections") or []
+        if not cols:
+            break
+        discovered_raw.extend(cols)
+        if len(cols) < 250:
+            break
+
+    discovered = select_sale_collections(discovered_raw)
+    if discovered:
+        merged = list(discovered)
+        for col in retailer.collections:
+            if col not in merged and len(merged) < MAX_DISCOVERED_COLLECTIONS:
+                merged.append(col)
+        return merged, rate_limited
+
+    return list(retailer.collections), rate_limited
 
 
 def scrape_retailer(retailer: RetailerConfig) -> tuple[RetailerConfig, list[dict[str, Any]], str]:
     deals_by_id: dict[str, dict[str, Any]] = {}
-    rate_limited = False
+    collections, rate_limited = discover_sale_collections(retailer)
 
-    for col in retailer.collections:
-        for page in range(1, MAX_PAGES_PER_FEED + 1):
-            url = f"{retailer.base_url}/collections/{col}/products.json?limit=250&page={page}"
-            data, status_code = fetch_json(url)
-            time.sleep(PER_REQUEST_DELAY_SEC)
-            if status_code == 429:
-                rate_limited = True
+    if not rate_limited:
+        for col in collections:
+            for page in range(1, MAX_PAGES_PER_FEED + 1):
+                url = f"{retailer.base_url}/collections/{col}/products.json?limit=250&page={page}"
+                data, status_code = fetch_json(url)
+                time.sleep(PER_REQUEST_DELAY_SEC)
+                if status_code == 429:
+                    rate_limited = True
+                    break
+                if not data:
+                    break
+                products = data.get("products") or []
+                if not products:
+                    break
+                for p in products:
+                    deal = parse_product(p, retailer, collection_hint=col)
+                    if deal and deal["id"] not in deals_by_id:
+                        deals_by_id[deal["id"]] = deal
+                if len(products) < 250:
+                    break
+            if rate_limited:
                 break
-            if not data:
-                break
-            products = data.get("products") or []
-            if not products:
-                break
-            for p in products:
-                deal = parse_product(p, retailer, collection_hint=col)
-                if deal and deal["id"] not in deals_by_id:
-                    deals_by_id[deal["id"]] = deal
-            if len(products) < 250:
-                break
-        if rate_limited:
-            break
 
     if not rate_limited and retailer.also_products_pages > 0:
         for page in range(1, retailer.also_products_pages + 1):
@@ -780,6 +1176,7 @@ def update_price_history(
     history: dict[str, Any],
     today: str,
 ) -> dict[str, Any]:
+    today_dt = datetime.strptime(today, "%Y-%m-%d")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=HISTORY_PRUNE_DAYS)).strftime("%Y-%m-%d")
 
     for deal in deals:
@@ -802,8 +1199,13 @@ def update_price_history(
             is_lowest_seen = False
         else:
             points = entry.get("points") or []
+            earlier_points = [pt for pt in points if pt[0] != today]
             last_pt = points[-1] if points else None
-            prev_price = last_pt[1] if last_pt and last_pt[0] != today else (points[-2][1] if len(points) >= 2 else None)
+            prev_price = (
+                last_pt[1]
+                if last_pt and last_pt[0] != today
+                else (points[-2][1] if len(points) >= 2 else None)
+            )
 
             if last_pt and last_pt[0] == today:
                 last_pt[1] = min(last_pt[1], price)
@@ -819,7 +1221,18 @@ def update_price_history(
             entry["high"] = max(float(entry.get("high", deal["original_price"])), deal["original_price"])
 
             recent_drop = round(prev_price - price, 2) if prev_price and prev_price > price else 0.0
-            is_lowest_seen = len(points) >= 2 and price <= float(entry["low"])
+            first_seen_str = str(entry.get("first_seen") or today)
+            try:
+                days_tracked = (today_dt - datetime.strptime(first_seen_str, "%Y-%m-%d")).days
+            except ValueError:
+                days_tracked = 0
+
+            has_higher_earlier_price = any(float(pt[1]) > price for pt in earlier_points)
+            is_lowest_seen = (
+                days_tracked >= MIN_LOWEST_SEEN_DAYS
+                and has_higher_earlier_price
+                and price <= float(entry["low"])
+            )
 
         deal["first_seen"] = entry["first_seen"]
         deal["lowest_seen"] = round(float(entry["low"]), 2)

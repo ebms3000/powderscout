@@ -17,6 +17,7 @@ import { PriceHistoryModal } from './components/PriceHistoryModal';
 import { ShopsModal } from './components/ShopsModal';
 import type { CategoryId, Deal, DealsPayload, SortOption } from './types';
 import { CATEGORY_META, formatCAD, formatRelativeTime } from './utils/format';
+import { getEffectiveDealPricing, matchesSizeQuery } from './utils/sizeMatch';
 
 const PAGE_SIZE = 48;
 const SAVED_STORAGE_KEY = 'powderscout_saved_deals_v1';
@@ -85,6 +86,23 @@ export function App() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [historyDeal, setHistoryDeal] = useState<Deal | null>(null);
   const [shopsModalOpen, setShopsModalOpen] = useState(false);
+
+  // Close topmost modal or drawer on Escape
+  useEffect(() => {
+    if (!historyDeal && !shopsModalOpen && !mobileFiltersOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (historyDeal) {
+        setHistoryDeal(null);
+      } else if (shopsModalOpen) {
+        setShopsModalOpen(false);
+      } else if (mobileFiltersOpen) {
+        setMobileFiltersOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [historyDeal, shopsModalOpen, mobileFiltersOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,61 +181,75 @@ export function App() {
 
   const filteredDeals = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const szQ = sizeQuery.trim().toLowerCase();
+    const szQ = sizeQuery.trim();
 
-    const list = deals.filter((d) => {
-      if (onlySaved && !(d.id in savedMap)) return false;
-      if (onlyLowestSeen && !d.is_lowest_seen) return false;
-      if (onlyRecentDrop && !(d.recent_drop && d.recent_drop > 0)) return false;
-      if (category !== 'all' && d.category !== category) return false;
-      if (subcategory !== 'ALL' && d.subcategory !== subcategory) return false;
-      if (selectedProvince !== 'ALL' && d.province !== selectedProvince) return false;
-      if (selectedRetailers.length > 0 && !selectedRetailers.includes(d.retailer_id)) return false;
-      if (selectedBrands.length > 0 && !selectedBrands.includes(d.brand)) return false;
-      if (minDiscount > 0 && d.discount_pct < minDiscount) return false;
-      if (maxPrice !== null && d.price > maxPrice) return false;
-      if (gender !== 'All' && d.gender !== gender) return false;
+    const pricedList: { deal: Deal; price: number; savings: number; discountPct: number }[] = [];
+
+    for (const d of deals) {
+      if (onlySaved && !(d.id in savedMap)) continue;
+      if (onlyLowestSeen && !d.is_lowest_seen) continue;
+      if (onlyRecentDrop && !(d.recent_drop && d.recent_drop > 0)) continue;
+      if (category !== 'all' && d.category !== category) continue;
+      if (subcategory !== 'ALL' && d.subcategory !== subcategory) continue;
+      if (selectedProvince !== 'ALL' && d.province !== selectedProvince) continue;
+      if (selectedRetailers.length > 0 && !selectedRetailers.includes(d.retailer_id)) continue;
+      if (selectedBrands.length > 0 && !selectedBrands.includes(d.brand)) continue;
+      if (gender !== 'All' && d.gender !== gender) continue;
 
       if (szQ) {
-        const hasMatch = d.sizes.some((s) => s.toLowerCase().includes(szQ));
-        if (!hasMatch) return false;
+        const sizeKeys = d.size_prices ? Object.keys(d.size_prices) : d.sizes;
+        const hasMatch =
+          d.sizes.some((s) => matchesSizeQuery(s, szQ)) ||
+          sizeKeys.some((s) => matchesSizeQuery(s, szQ));
+        if (!hasMatch) continue;
       }
+
+      const pricing = getEffectiveDealPricing(d, szQ);
+      if (minDiscount > 0 && pricing.discountPct < minDiscount) continue;
+      if (maxPrice !== null && pricing.price > maxPrice) continue;
 
       if (q) {
         const hay = `${d.title} ${d.brand} ${d.subcategory} ${d.retailer}`.toLowerCase();
         const terms = q.split(/\s+/).filter(Boolean);
-        if (!terms.every((t) => hay.includes(t))) return false;
+        if (!terms.every((t) => hay.includes(t))) continue;
       }
 
-      return true;
-    });
+      pricedList.push({
+        deal: d,
+        price: pricing.price,
+        savings: pricing.savings,
+        discountPct: pricing.discountPct,
+      });
+    }
 
-    const sorted = [...list];
     switch (sortBy) {
       case 'discount_desc':
-        sorted.sort((a, b) => b.discount_pct - a.discount_pct || b.savings - a.savings);
+        pricedList.sort((a, b) => b.discountPct - a.discountPct || b.savings - a.savings);
         break;
       case 'savings_desc':
-        sorted.sort((a, b) => b.savings - a.savings || b.discount_pct - a.discount_pct);
+        pricedList.sort((a, b) => b.savings - a.savings || b.discountPct - a.discountPct);
         break;
       case 'price_asc':
-        sorted.sort((a, b) => a.price - b.price || b.discount_pct - a.discount_pct);
+        pricedList.sort((a, b) => a.price - b.price || b.discountPct - a.discountPct);
         break;
       case 'price_desc':
-        sorted.sort((a, b) => b.price - a.price || b.discount_pct - a.discount_pct);
+        pricedList.sort((a, b) => b.price - a.price || b.discountPct - a.discountPct);
         break;
       case 'recent_drop_desc':
-        sorted.sort(
+        pricedList.sort(
           (a, b) =>
-            (b.recent_drop ?? 0) - (a.recent_drop ?? 0) ||
-            b.discount_pct - a.discount_pct,
+            (b.deal.recent_drop ?? 0) - (a.deal.recent_drop ?? 0) ||
+            b.discountPct - a.discountPct,
         );
         break;
       case 'retailer_asc':
-        sorted.sort((a, b) => a.retailer.localeCompare(b.retailer) || b.discount_pct - a.discount_pct);
+        pricedList.sort(
+          (a, b) =>
+            a.deal.retailer.localeCompare(b.deal.retailer) || b.discountPct - a.discountPct,
+        );
         break;
     }
-    return sorted;
+    return pricedList.map((item) => item.deal);
   }, [
     deals,
     savedMap,
@@ -237,7 +269,27 @@ export function App() {
     sortBy,
   ]);
 
-  const savedCount = Object.keys(savedMap).length;
+  const activeDealIds = useMemo(() => new Set(deals.map((d) => d.id)), [deals]);
+  const savedIds = Object.keys(savedMap);
+  const activeSavedCount = useMemo(
+    () => (deals.length > 0 ? savedIds.filter((id) => activeDealIds.has(id)).length : savedIds.length),
+    [deals.length, savedIds, activeDealIds],
+  );
+  const staleSavedIds = useMemo(
+    () => (deals.length > 0 ? savedIds.filter((id) => !activeDealIds.has(id)) : []),
+    [deals.length, savedIds, activeDealIds],
+  );
+
+  function removeStaleSaved() {
+    setSavedMap((prev) => {
+      const next = { ...prev };
+      for (const id of staleSavedIds) {
+        delete next[id];
+      }
+      return next;
+    });
+  }
+
   const activeRetailersCount =
     meta?.retailers.filter((r) => r.count > 0).length ?? 0;
 
@@ -302,8 +354,8 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      {/* Top Alpine Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-white shadow-md">
+      {/* Top Alpine Header (pinned on all viewports: logo + search only on mobile) */}
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-white shadow-md md:h-[62px] md:border-b-0 md:shadow-none">
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
@@ -374,9 +426,9 @@ export function App() {
               >
                 <Bookmark className={`h-3.5 w-3.5 ${onlySaved ? 'fill-current' : ''}`} />
                 <span>Saved</span>
-                {savedCount > 0 && (
+                {activeSavedCount > 0 && (
                   <span className="rounded-full bg-amber-500 px-1.5 py-0.2 font-mono text-[10px] font-bold text-slate-950">
-                    {savedCount}
+                    {activeSavedCount}
                   </span>
                 )}
               </button>
@@ -391,9 +443,13 @@ export function App() {
               </button>
             </div>
           </div>
+        </div>
+      </header>
 
-          {/* Category tabs */}
-          <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+      {/* Category tabs (scrolls naturally on mobile, stays pinned under top bar on desktop) */}
+      <div className="border-b border-slate-800 bg-slate-950 text-white shadow-md md:sticky md:top-[62px] md:z-20">
+        <div className="mx-auto max-w-7xl px-4 pb-2.5 pt-1 sm:px-6">
+          <nav className="flex gap-1.5 overflow-x-auto pb-0.5">
             {(Object.keys(CATEGORY_META) as CategoryId[]).map((catId) => {
               const active = category === catId;
               const count =
@@ -427,7 +483,7 @@ export function App() {
             })}
           </nav>
         </div>
-      </header>
+      </div>
 
       {/* Subcategory & Live Status Bar */}
       <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/70">
@@ -442,7 +498,7 @@ export function App() {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              All {CATEGORY_META[category].shortLabel}
+              {category === 'all' ? 'All' : `All ${CATEGORY_META[category].shortLabel}`}
             </button>
             {subcategories.map((sc) => {
               const active = subcategory === sc.name;
@@ -495,7 +551,7 @@ export function App() {
           <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
             {/* Desktop Sidebar */}
             <aside className="hidden lg:block">
-              <div className="sticky top-32 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="sticky top-32 max-h-[calc(100vh-9rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <FilterSidebar
                   provinces={provinces}
                   selectedProvince={selectedProvince}
@@ -632,6 +688,34 @@ export function App() {
                   >
                     Clear all
                   </button>
+                </div>
+              )}
+
+              {/* Stale saved items notice */}
+              {staleSavedIds.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <span>
+                    <strong>{staleSavedIds.length}</strong> saved{' '}
+                    {staleSavedIds.length === 1 ? 'item is' : 'items are'} no longer in the feed.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {!onlySaved && activeSavedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setOnlySaved(true)}
+                        className="font-semibold text-amber-800 underline hover:text-amber-950 dark:text-amber-300"
+                      >
+                        View saved
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={removeStaleSaved}
+                      className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white transition hover:bg-amber-500"
+                    >
+                      Remove unavailable
+                    </button>
+                  </div>
                 </div>
               )}
 
