@@ -51,6 +51,8 @@ class RetailerConfig:
     collections: list[str] = field(default_factory=list)
     also_products_pages: int = 0
     vendor_aliases: list[str] = field(default_factory=list)
+    public_url: str | None = None
+    skip_discovery: bool = False
 
 
 RETAILERS: list[RetailerConfig] = [
@@ -140,6 +142,24 @@ RETAILERS: list[RetailerConfig] = [
         province="BC",
         city="Victoria",
         collections=["patagonia-clearance", "clearance", "clearance-womens", "clearance-mens"],
+    ),
+    RetailerConfig(
+        id="vpo",
+        name="Valhalla Pure Outfitters",
+        base_url="https://my-vpo.myshopify.com",
+        public_url="https://vpo.ca",
+        province="BC",
+        city="Squamish",
+        collections=[
+            "on-sale-now",
+            "gear-snow_sports-backcountry_skiing",
+            "gear-snow_sports-downhill_skiing",
+            "gear-snow_sports-nordic_skiing",
+            "gear-snow_sports-safety_gear",
+            "gear-snow_sports-goggles",
+        ],
+        skip_discovery=True,
+        vendor_aliases=["valhalla pure", "vpo"],
     ),
     # --- Alberta ---
     RetailerConfig(
@@ -1145,6 +1165,7 @@ def parse_product(
 
     title = re.sub(r"\s+", " ", str(product.get("title") or "")).strip()
     brand = normalize_brand(str(product.get("vendor") or ""), title, retailer)
+    link_base = (retailer.public_url or retailer.base_url).rstrip("/")
 
     deal: dict[str, Any] = {
         "id": f"{retailer.id}:{product.get('id')}",
@@ -1160,7 +1181,7 @@ def parse_product(
         "currency": "CAD",
         "sizes": sizes,
         "image": img_url,
-        "url": f"{retailer.base_url}/products/{handle}",
+        "url": f"{link_base}/products/{handle}",
         "retailer_id": retailer.id,
         "retailer": retailer.name,
         "province": retailer.province,
@@ -1207,6 +1228,8 @@ def select_sale_collections(collections: list[dict[str, Any]]) -> list[str]:
 
 def discover_sale_collections(retailer: RetailerConfig) -> tuple[list[str], bool]:
     """Discover sale collections from /collections.json, falling back to configured handles."""
+    if retailer.skip_discovery:
+        return list(retailer.collections), False
     discovered_raw: list[dict[str, Any]] = []
     rate_limited = False
 
@@ -1772,7 +1795,7 @@ def main() -> None:
             "name": retailer.name,
             "province": retailer.province,
             "city": retailer.city,
-            "url": retailer.base_url,
+            "url": retailer.public_url or retailer.base_url,
             "count": len(deals),
             "status": status,
         })

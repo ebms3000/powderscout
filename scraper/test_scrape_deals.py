@@ -393,6 +393,29 @@ class TestScraperFixes(unittest.TestCase):
         self.assertEqual(classify_product("2023 burton 3d deep daze", vendor="burton", collection_hint="sale-bindings"), ("snowboards", "Snowboards"))
         self.assertEqual(classify_product("dakine goggle stash"), ("outerwear", "Bags & Packs"))
 
+    def test_vpo_public_url_and_skip_discovery(self):
+        vpo = next(r for r in RETAILERS if r.id == "vpo")
+        cols, rl = discover_sale_collections(vpo)
+        self.assertFalse(rl)
+        self.assertIn("on-sale-now", cols)
+        raw_product = {
+            "id": 112233,
+            "title": "Black Diamond Helio Carbon 104 Skis",
+            "vendor": "Black Diamond",
+            "product_type": "Backcountry Skis",
+            "handle": "helio-carbon-104-skis",
+            "tags": ["ski", "backcountry"],
+            "options": [{"name": "Size"}],
+            "images": [{"src": "https://cdn.shopify.com/s/files/1/vpo.jpg"}],
+            "variants": [
+                {"available": True, "price": "699.99", "compare_at_price": "999.99", "option1": "178"}
+            ],
+        }
+        deal = parse_product(raw_product, vpo, collection_hint="gear-snow_sports-backcountry_skiing")
+        self.assertIsNotNone(deal)
+        assert deal is not None
+        self.assertEqual(deal["url"], "https://vpo.ca/products/helio-carbon-104-skis")
+
 
 if __name__ == "__main__":
     unittest.main()
