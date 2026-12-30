@@ -34,7 +34,7 @@ export const CATEGORY_META: Record<
   skis: {
     label: 'Skis, Boots & Bindings',
     shortLabel: 'Skis',
-    description: 'Alpine skis, ski boots, alpine bindings, and poles',
+    description: 'Alpine & cross-country skis, ski boots, bindings, and poles',
   },
   snowboards: {
     label: 'Snowboards, Boots & Bindings',

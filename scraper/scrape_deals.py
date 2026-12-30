@@ -12,6 +12,7 @@ Outputs:
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import sys
@@ -29,7 +30,7 @@ HISTORY_PATH = DATA_DIR / "history.json"
 
 USER_AGENT = "PowderScoutCanada/1.0 (+https://github.com)"
 REQUEST_TIMEOUT = 14
-PER_REQUEST_DELAY_SEC = 1.0
+PER_REQUEST_DELAY_SEC = 1.15
 MIN_DISCOUNT_PCT = 10
 MIN_SAVINGS_CAD = 5.0
 MAX_PAGES_PER_FEED = 2
@@ -132,6 +133,14 @@ RETAILERS: list[RetailerConfig] = [
         collections=["snow-outerwear-sale", "snow-jackets-sale"],
         also_products_pages=1,
     ),
+    RetailerConfig(
+        id="elements",
+        name="Elements Outfitters",
+        base_url="https://elementsoutfitters.ca",
+        province="BC",
+        city="Victoria",
+        collections=["patagonia-clearance", "clearance", "clearance-womens", "clearance-mens"],
+    ),
     # --- Alberta ---
     RetailerConfig(
         id="monod",
@@ -220,6 +229,14 @@ RETAILERS: list[RetailerConfig] = [
         collections=["25-sale-on-sale"],
         also_products_pages=1,
     ),
+    RetailerConfig(
+        id="skiwax",
+        name="Skiwax.ca",
+        base_url="https://skiwax.ca",
+        province="AB",
+        city="Calgary",
+        collections=["on-sale", "clearance-items"],
+    ),
     # --- Ontario ---
     RetailerConfig(
         id="sanction",
@@ -301,6 +318,22 @@ RETAILERS: list[RetailerConfig] = [
         collections=["all-helmet-and-protection-deals", "all-insulated-outerwear-deals"],
         also_products_pages=1,
     ),
+    RetailerConfig(
+        id="velotique",
+        name="Velotique",
+        base_url="https://velotique.com",
+        province="ON",
+        city="Toronto",
+        collections=["winter-sale", "nordic-skiing-mens-sale", "nordic-skiing-womens-sale"],
+    ),
+    RetailerConfig(
+        id="ovap",
+        name="Ottawa Valley Air Paddle",
+        base_url="https://ovap.ca",
+        province="ON",
+        city="Arnprior",
+        collections=["winter-sale", "2025-ski-snowboard-sale", "boxing-week-sale"],
+    ),
     # --- Quebec ---
     RetailerConfig(
         id="prfo",
@@ -380,6 +413,18 @@ RETAILERS: list[RetailerConfig] = [
         also_products_pages=2,
         vendor_aliases=["empire", "thinkempire"],
     ),
+    RetailerConfig(
+        id="lecoureurnordique",
+        name="Le Coureur Nordique",
+        base_url="https://lecoureurnordique.ca",
+        province="QC",
+        city="Quebec City",
+        collections=[
+            "soldes-ski-de-fond-et-randonnee-alpine-black-friday",
+            "vetements-dhiver-en-solde",
+            "soldes-ski-de-montagne",
+        ],
+    ),
     # --- Nova Scotia (Atlantic Canada) ---
     RetailerConfig(
         id="trailshop",
@@ -437,13 +482,15 @@ INCLUDE_SNOW_RE = re.compile(
     r"ski|skis|skiing|snowboard|snowboards|splitboard|splitboards|"
     r"binding|bindings|goggle|goggles|helmet|helmets|mips|"
     r"avalanche|beacon|transceiver|shovel|probe|airbag|"
-    r"climbing skin|ski skin|splitboard skin|skins|touring|backcountry|"
+    r"climbing skin|ski skin|splitboard skin|replacement skin|r-skin|skins|"
+    r"touring|backcountry|nordic|cross-country|ski de fond|madshus|prolink|turnamic|nnn|sns|"
     r"snow pant|snow pants|snowpant|snowpants|ski pant|ski pants|bib|bibs|anorak|gore-tex|goretex|"
-    r"insulated jacket|shell jacket|ski jacket|snow jacket|snowboard jacket|"
-    r"snowboard boot|snowboard boots|ski boot|ski boots|step on|step-on|"
+    r"insulated jacket|shell jacket|ski jacket|snow jacket|snowboard jacket|shacket|"
+    r"snowsuit|snow suit|ninja suit|bunting|one-piece|jumpsuit|back protector|"
+    r"snowboard boot|snowboard boots|ski boot|ski boots|step on|step-on|bootie|booties|"
     r"mitten|mittens|mitt|mitts|ski glove|snow glove|gloves|"
-    r"base layer|baselayer|merino|balaclava|neck warmer|gaiter|ski sock|ski socks|"
-    r"sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|"
+    r"base layer|baselayer|merino|balaclava|clava|neck warmer|ear warmer|gaiter|ski sock|ski socks|"
+    r"sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|hoody|qtr zip|half zip|"
     r"ski bag|board bag|wax|tuning|ski pole|ski poles|"
     r"planche|botte|bottes|fixation|fixations|casque|casques|lunette|lunettes|"
     r"manteau|pantalon|salopette|hors-piste|alpin|alpins|baton|bâton|batons|bâtons"
@@ -456,7 +503,7 @@ SNOWBOARD_ONLY_BRANDS = {
     "32", "rome", "nitro", "nidecker", "bent metal", "flux", "now", "drake",
     "northwave drake", "jones", "jones snowboards", "arbor", "capita", "lib tech",
     "gnu", "bataleon", "yes", "yes snowboards", "k2 snowboards", "k2 snow",
-    "ride snowboards", "salomon snowboards", "sims", "endeavor", "endeavor design inc",
+    "ride", "ride snowboards", "salomon snowboards", "sims", "endeavor", "endeavor design inc",
     "never summer", "public", "slash", "forum", "amplid", "cardiff", "gentemstick",
     "korua", "lobster", "united shapes", "vimana", "whitespace", "wired",
     "gee snowboards", "allian", "nobaday",
@@ -703,6 +750,33 @@ def fetch_json(url: str, retries: int = 2) -> tuple[dict[str, Any] | None, int]:
     return None, last_code
 
 
+def fetch_text(url: str, retries: int = 2) -> tuple[str | None, int]:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml",
+    }
+    last_code = 0
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+                return resp.read().decode("utf-8", errors="replace"), resp.status
+        except urllib.error.HTTPError as err:
+            last_code = err.code
+            if err.code in (404, 410, 403):
+                return None, err.code
+            if err.code in (429, 500, 502, 503, 504) and attempt < retries:
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            return None, err.code
+        except Exception:
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            return None, -1
+    return None, last_code
+
+
 def extract_text_parts(product: dict[str, Any]) -> tuple[str, str, str, str, str]:
     """Return (title, title_and_type, tags_and_type, full_text, vendor)."""
     title = str(product.get("title") or "")
@@ -750,13 +824,92 @@ def _classify_from_text(
     vendor: str = "",
     hint: str = "",
 ) -> tuple[str, str] | None:
-    # 1. Backcountry & Avalanche Safety hardware
+    # 1. Bags, Cases & Tuning (before goggles/skis/boards)
+    if has_any(t, "bag|bags|sleeve|sleeves|stash|storage|goggle case|boot case|backpack|backpacks|duffel|duffle|ski rack|board rack") or (
+        has_any(t, "pack") and not has_any(t, "airbag|avalanche|package|sock|socks|2-pack|3-pack|4-pack|multi-pack")
+    ):
+        if not has_any(t, "airbag|avalanche|package"):
+            return "outerwear", "Bags & Packs"
+
+    if has_any(t, "wax|tuning|scraper|waxing iron|ski vise|edger|p-tex|ptex|stomp pad|deodorizer|anti-fog|antifog|skin boost"):
+        return "outerwear", "Tuning & Tools"
+
+    if has_any(t, "spray") and not has_any(t, "spray tray|snowboard"):
+        return "outerwear", "Tuning & Tools"
+
+    # 2. Helmets ALWAYS before Goggles
+    if has_any(t, "helmet|helmets|casque|casques|mips"):
+        return "outerwear", "Helmets"
+
+    if has_any(t, "goggle|goggles|lunette|lunettes|replacement lens|spare lens|goggle lens|écran"):
+        return "outerwear", "Goggles & Lenses"
+
+    # 3. Apparel, Protective Gear & Accessories BEFORE Cross-Country, Backcountry & generic Skis/Snowboards
+    if has_any(t, "glove|gloves|mitten|mittens|mitt|mitts|overmitt|overmitts|gant|gants|mitaine|mitaines"):
+        return "outerwear", "Gloves & Mitts"
+
+    if has_any(t, "pant|pants") and has_any(t, "base layer|baselayer|merino|thermal|midweight|mid layer|midlayer"):
+        return "outerwear", "Layers & Socks"
+
+    if has_any(
+        t,
+        "bib|bibs|snow pant|snow pants|snowpant|snowpants|ski pant|ski pants|"
+        "pantalon|pantalons|salopette|sweatpant|sweatpants|jogger|joggers|pant|pants"
+    ):
+        return "outerwear", "Pants & Bibs"
+    if has_any(t, "shorts") and has_any(t, "snow|ski|snowboard|impact|padded|protection"):
+        return "outerwear", "Pants & Bibs"
+
+    if has_any(
+        t,
+        "jacket|jackets|anorak|anoraks|parka|parkas|manteau|manteaux|veste|vestes|"
+        "shacket|shackets|snowsuit|snowsuits|snow suit|snow suits|bunting|one-piece|one piece|jumpsuit|jumpsuits"
+    ) or (has_any(t, "suit") and not has_any(t, "ninja suit|wetsuit|swimsuit")):
+        return "outerwear", "Jackets"
+    if has_any(t, "shell") and not has_any(t, "boot|helmet"):
+        return "outerwear", "Jackets"
+
+    if has_any(t, "back protector|hip protector|wrist guard|wrist guards|knee pad|knee pads|elbow pad|elbow pads|impact protection"):
+        return "outerwear", "Winter Gear"
+
+    if has_any(
+        t,
+        "base layer|baselayer|midlayer|mid layer|fleece|merino|balaclava|clava|neck warmer|ear warmer|ear warmers|"
+        "gaiter|neck tube|headband|headbands|beanie|toque|tuque|hat|hats|cap|caps|pom|"
+        "sock|socks|chaussette|chaussettes|bas de ski|"
+        "sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|hoody|sweatshirt|pullover|knit|"
+        "qtr zip|quarter zip|half zip|1/2 zip|1/4 zip|ninja suit|crew top|crewneck|"
+        "shirt|shirts|t-shirt|tee|tees|bootie|booties|tight|tights|legging|leggings|thermal|vest|vests"
+    ):
+        if not (has_any(t, "suit") and has_any(t, "wetsuit|swimsuit")):
+            return "outerwear", "Layers & Socks"
+
+    # 4. Cross-Country (MUST run before Climbing Skins and Backcountry so XC skin skis & Nordic BC boots stay Cross-Country)
+    if has_any(
+        t,
+        "nordic|cross-country|cross country|ski de fond|skis de fond|"
+        "madshus|nnn|sns|prolink|turnamic|ifp|speedmax|carbonlite|rcs|delta sport|twin skin"
+    ) or (
+        has_any(t, "classic|skate")
+        and has_any(t, "ski|skis|boot|boots|pole|poles|binding|bindings")
+        and not has_any(t, "skateboard|snowskate")
+    ):
+        return "skis", "Cross-Country"
+
+    # 5. Backcountry & Avalanche Safety hardware
     if has_any(t, "beacon|transceiver|avalanche|avy|airbag|shovel|probe|rescue package|snow thermometer"):
-        if not has_any(t, "jacket|pant|bib|anorak|hoodie|beanie"):
+        if not has_any(t, "jacket|pant|bib|anorak|hoodie|hoody|beanie"):
             return "backcountry", "Avalanche Safety"
 
-    if has_any(t, "climbing skin|ski skin|splitboard skin|pomoca|colltex|skins"):
-        return "backcountry", "Climbing Skins"
+    # Climbing skins: plural "skins", or singular "skin" paired with skin-specific terms, or R-Skin / skin glue / tail clips
+    is_apparel_skin = has_any(t, "second skin|next to skin|base layer|baselayer|shirt|pant|jacket|sock|glove|hoody|hoodie|suit")
+    if not is_apparel_skin:
+        if (
+            has_any(t, "skins|pomoca|colltex|skin glue|tail clip|tail clips|climbing skin|touring skin|splitboard skin|ski skin")
+            or (has_any(t, "r-skin|r skin") and not has_any(t, "bindings|fixations"))
+            or (has_any(t, "skin") and has_any(t, "climbing|touring|replacement|mohair|nylon|trim|cut-to-fit|cut to fit|precut|pre-cut"))
+        ):
+            return "backcountry", "Climbing Skins"
 
     if has_any(t, "splitboard|splitboards"):
         if has_any(t, "binding|bindings"):
@@ -768,53 +921,7 @@ def _classify_from_text(
     if has_any(t, "touring ski|alpine touring|at boot|touring boot|tech binding|pin binding|at binding|backcountry ski|ski crampon|crampon"):
         return "backcountry", "Touring Gear"
 
-    # 2. Bags, Cases & Tuning (before goggles/skis/boards)
-    if has_any(t, "bag|bags|sleeve|sleeves|stash|goggle case|boot case|backpack|backpacks|duffel|duffle|ski rack|board rack") or (
-        has_any(t, "pack") and not has_any(t, "airbag|avalanche|package|sock|socks|2-pack|3-pack|4-pack|multi-pack")
-    ):
-        if not has_any(t, "airbag|avalanche|package"):
-            return "outerwear", "Bags & Packs"
-
-    if has_any(t, "wax|tuning|scraper|waxing iron|ski vise|edger|p-tex|ptex|stomp pad|deodorizer|anti-fog|antifog"):
-        return "outerwear", "Tuning & Tools"
-
-    if has_any(t, "spray") and not has_any(t, "spray tray|snowboard"):
-        return "outerwear", "Tuning & Tools"
-
-    # 3. Helmets ALWAYS before Goggles
-    if has_any(t, "helmet|helmets|casque|casques"):
-        return "outerwear", "Helmets"
-
-    if has_any(t, "goggle|goggles|lunette|lunettes|replacement lens|spare lens|goggle lens|écran"):
-        return "outerwear", "Goggles & Lenses"
-
-    # 4. Outerwear & Softgoods BEFORE Skis/Snowboards
-    if has_any(t, "glove|gloves|mitten|mittens|mitt|mitts|gant|gants|mitaine|mitaines"):
-        return "outerwear", "Gloves & Mitts"
-
-    if has_any(t, "bib|bibs|snow pant|snow pants|snowpant|snowpants|ski pant|ski pants|pantalon|pantalons|salopette"):
-        return "outerwear", "Pants & Bibs"
-    if has_any(t, "pant|pants") and (
-        has_any(t, "snow|ski|snowboard|gore-tex|insulated|shell|2l|3l|waterproof|winter|surf|tweaker|corduroy")
-        or vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS | SKI_ONLY_BRANDS)
-    ):
-        return "outerwear", "Pants & Bibs"
-
-    if has_any(t, "jacket|jackets|anorak|anoraks|parka|parkas|manteau|manteaux|veste|vestes"):
-        return "outerwear", "Jackets"
-    if has_any(t, "shell") and not has_any(t, "boot|helmet"):
-        return "outerwear", "Jackets"
-
-    if has_any(
-        t,
-        "base layer|baselayer|midlayer|mid layer|fleece|merino|balaclava|neck warmer|gaiter|neck tube|"
-        "beanie|toque|tuque|pom|sock|socks|chaussette|chaussettes|bas de ski|"
-        "sweater|sweaters|turtleneck|turtlenecks|hoodie|hoodies|sweatshirt|pullover|knit|"
-        "tight|tights|legging|leggings|thermal"
-    ):
-        return "outerwear", "Layers & Socks"
-
-    # 5. Boots, Bindings, Poles (BEFORE Skis / Snowboards)
+    # 6. Boots, Bindings, Poles (BEFORE Skis / Snowboards)
     if has_any(t, "boot|boots|botte|bottes") or (
         has_any(t, "boa") and has_any(t, "sj|lace|dialogue|launch|approach|echo")
     ):
@@ -840,7 +947,7 @@ def _classify_from_text(
     if has_any(t, "ski pole|ski poles|pole|poles|baton|bâton|batons|bâtons"):
         return "skis", "Ski Poles"
 
-    # 6. Snowboards vs Skis
+    # 7. Snowboards vs Skis (explicit words only; vendor-only fallback moved to classify_product after Pass 2)
     if has_any(t, "snowboard|snowboards|planche a neige|planche à neige"):
         return "snowboards", "Snowboards"
 
@@ -849,13 +956,22 @@ def _classify_from_text(
             return "snowboards", "Snowboards"
         return "skis", "Skis"
 
-    # Vendor-only whole-word fallback (e.g. "SIMS UAP 2025", "2023 BURTON 3D DEEP DAZE")
-    if vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS):
-        return "snowboards", "Snowboards"
-    if vendor_matches_brand_set(vendor, SKI_ONLY_BRANDS):
-        return "skis", "Skis"
-
     return None
+
+
+def _looks_like_hardgood(full_text: str, sizes: list[str] | None) -> bool:
+    """Return True if product_type/tags say hardgood or sizes look like ski/board lengths (90..200)."""
+    if sizes is None:
+        return True
+    if has_any(full_text, "ski|skis|snowboard|snowboards|splitboard|planche|hardgood|hardgoods"):
+        return True
+    for s in sizes:
+        m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(?:w|wide)?\s*(?:cm)?\s*$", s, re.IGNORECASE)
+        if m:
+            val = float(m.group(1))
+            if 90 <= val <= 200:
+                return True
+    return False
 
 
 def classify_product(
@@ -863,8 +979,9 @@ def classify_product(
     full_text: str = "",
     collection_hint: str = "",
     vendor: str = "",
+    sizes: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Return (category, subcategory) prioritizing title+product_type over tags/collection."""
+    """Return (category, subcategory) prioritizing title+product_type, then tags/type, then hardgood fallbacks."""
     primary = _classify_from_text(title_and_type, vendor=vendor, hint=collection_hint)
     if primary is not None:
         return primary
@@ -874,10 +991,16 @@ def classify_product(
         if secondary is not None:
             return secondary
 
-    if "snowboard" in collection_hint:
-        return "snowboards", "Snowboards"
-    if "ski" in collection_hint:
-        return "skis", "Skis"
+    if _looks_like_hardgood(full_text, sizes):
+        if vendor_matches_brand_set(vendor, SNOWBOARD_ONLY_BRANDS):
+            return "snowboards", "Snowboards"
+        if vendor_matches_brand_set(vendor, SKI_ONLY_BRANDS):
+            return "skis", "Skis"
+        if "snowboard" in collection_hint:
+            return "snowboards", "Snowboards"
+        if "ski" in collection_hint:
+            return "skis", "Skis"
+
     return "outerwear", "Winter Gear"
 
 
@@ -1001,11 +1124,15 @@ def parse_product(
     if not is_relevant_snow_product(title_and_type, full_text, collection_hint):
         return None
 
+    sizes, size_prices = extract_sizes_and_prices(product)
     category, subcategory = classify_product(
-        title_and_type, full_text=full_text, collection_hint=collection_hint, vendor=vendor_lower
+        title_and_type,
+        full_text=full_text,
+        collection_hint=collection_hint,
+        vendor=vendor_lower,
+        sizes=sizes,
     )
     gender = infer_gender(title_lower, tags_and_type)
-    sizes, size_prices = extract_sizes_and_prices(product)
 
     images = product.get("images") or []
     img_url = clean_image_url(images[0].get("src")) if images else None
@@ -1162,6 +1289,389 @@ def scrape_retailer(retailer: RetailerConfig) -> tuple[RetailerConfig, list[dict
     return retailer, deals, status
 
 
+SPORTINGLIFE_RETAILER = RetailerConfig(
+    id="sportinglife",
+    name="Sporting Life",
+    base_url="https://www.sportinglife.ca",
+    province="ON",
+    city="Toronto",
+)
+
+
+def _extract_first_price(text: str) -> float | None:
+    m = re.search(r"\$\s*([\d,]+\.\d{2})", text)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def parse_sportinglife_html(page_html: str, lifestyle_hint: str = "") -> list[dict[str, Any]]:
+    """Parse server-rendered product tiles from Sporting Life sale pages."""
+    deals: list[dict[str, Any]] = []
+    chunks = page_html.split('<div class="product-tile ')
+    for chunk in chunks[1:]:
+        id_m = re.search(r'data-itemid="([^"]+)"', chunk)
+        if not id_m:
+            continue
+        item_id = id_m.group(1).strip()
+
+        link_m = re.search(r'<a[^>]*class="name-link"[^>]*href="([^"]+)"', chunk)
+        brand_m = re.search(r'<span class="product-brand">\s*([^<]+?)\s*</span>', chunk)
+        name_m = re.search(r'<span class="product-name">\s*([^<]+?)\s*</span>', chunk)
+        if not link_m or not name_m:
+            continue
+
+        href = html_lib.unescape(link_m.group(1).strip())
+        url = href if href.startswith("http") else f"{SPORTINGLIFE_RETAILER.base_url}{href}"
+        title = re.sub(r"\s+", " ", html_lib.unescape(name_m.group(1))).strip()
+        raw_brand = html_lib.unescape(brand_m.group(1)).strip() if brand_m else ""
+
+        std_m = re.search(r'<span class="price-standard"[^>]*>(.*?)</span>', chunk, re.S)
+        sale_m = re.search(r'<span class="price-sales[^"]*"[^>]*>(.*?)</span>', chunk, re.S)
+        if not std_m or not sale_m:
+            continue
+
+        original_price = _extract_first_price(std_m.group(1))
+        price = _extract_first_price(sale_m.group(1))
+        if not price or not original_price or original_price <= price or price <= 0:
+            continue
+
+        savings = round(original_price - price, 2)
+        discount_pct = round((1.0 - (price / original_price)) * 100)
+        if discount_pct < MIN_DISCOUNT_PCT or savings < MIN_SAVINGS_CAD:
+            continue
+
+        img_m = re.search(r'<div class="product-image-wrapper">.*?<img[^>]*src="([^"]+)"', chunk, re.S)
+        if not img_m:
+            continue
+        img_url = html_lib.unescape(img_m.group(1).strip())
+        if img_url.startswith("//"):
+            img_url = "https:" + img_url
+
+        # Use URL breadcrumb path as product_type/hint (e.g. /en-CA/equipment/ski/ski-boots/...)
+        slug_hint = href.lower().replace("/", " ").replace("-", " ")
+        title_and_type = f"{title} {slug_hint}".lower()
+        if not is_relevant_snow_product(title_and_type, f"{title_and_type} {raw_brand}".lower(), lifestyle_hint):
+            continue
+
+        category, subcategory = classify_product(
+            title_and_type,
+            full_text=f"{title_and_type} {raw_brand}".lower(),
+            collection_hint=lifestyle_hint,
+            vendor=raw_brand.lower(),
+        )
+        gender = infer_gender(title.lower(), slug_hint)
+        brand = normalize_brand(raw_brand, title, SPORTINGLIFE_RETAILER)
+
+        deals.append({
+            "id": f"sportinglife:{item_id}",
+            "title": title,
+            "brand": brand,
+            "category": category,
+            "subcategory": subcategory,
+            "gender": gender,
+            "price": round(price, 2),
+            "original_price": round(original_price, 2),
+            "discount_pct": discount_pct,
+            "savings": savings,
+            "currency": "CAD",
+            "sizes": [],
+            "image": img_url,
+            "url": url,
+            "retailer_id": SPORTINGLIFE_RETAILER.id,
+            "retailer": SPORTINGLIFE_RETAILER.name,
+            "province": SPORTINGLIFE_RETAILER.province,
+            "city": SPORTINGLIFE_RETAILER.city,
+        })
+    return deals
+
+
+def scrape_sportinglife() -> tuple[RetailerConfig, list[dict[str, Any]], str]:
+    deals_by_id: dict[str, dict[str, Any]] = {}
+    blocked = False
+    for lifestyle in ("Ski", "Snowboard"):
+        for start in (0, 120, 240):
+            url = (
+                f"{SPORTINGLIFE_RETAILER.base_url}/en-CA/sale/"
+                f"?prefn1=Lifestyle&prefv1={lifestyle}&sz=120&start={start}"
+            )
+            page_html, status_code = fetch_text(url)
+            time.sleep(PER_REQUEST_DELAY_SEC)
+            if status_code == 403:
+                blocked = True
+                break
+            if not page_html:
+                break
+            parsed = parse_sportinglife_html(page_html, lifestyle_hint=lifestyle.lower())
+            tile_count = page_html.count('<div class="product-tile ')
+            for deal in parsed:
+                if deal["id"] not in deals_by_id:
+                    deals_by_id[deal["id"]] = deal
+            if tile_count < 120:
+                break
+        if blocked:
+            break
+
+    deals = list(deals_by_id.values())
+    status = "blocked" if blocked and not deals else ("ok" if deals else "empty")
+    return SPORTINGLIFE_RETAILER, deals, status
+
+
+WESTSIDE_RETAILER = RetailerConfig(
+    id="westsidesports",
+    name="Westside Sports",
+    base_url="https://www.westsidesports.ca",
+    province="BC",
+    city="Vancouver",
+    collections=[
+        "skis/mens-skis",
+        "skis/womens-skis",
+        "skis/ski-bindings",
+        "skis/junior-skis",
+        "ski-boots/mens-ski-boots",
+        "ski-boots/womens-ski-boots",
+        "ski-boots/jr-ski-boots",
+        "snowboarding/mens-snowboards",
+        "snowboarding/womens-snowboards",
+        "snowboarding/snowboard-bindings",
+        "snowboarding/snowboard-boots",
+        "backcountry/skis",
+        "backcountry/boots",
+        "backcountry/bindings",
+        "backcountry/safety",
+        "winter-clothing/mens-winter-clothing",
+        "winter-clothing/womens-winter-clothing",
+        "winter-clothing/kids-winter-clothing",
+        "winter-accessories/gloves-mitts",
+        "winter-accessories/goggles",
+        "winter-accessories/poles",
+        "winter-accessories/helmets",
+        "winter-accessories/bags",
+    ],
+)
+
+LIGHTSPEED_RETAILERS: list[RetailerConfig] = [
+    WESTSIDE_RETAILER,
+    RetailerConfig(
+        id="coastoutdoors",
+        name="Coast Outdoors",
+        base_url="https://coastoutdoors.ca",
+        province="BC",
+        city="North Vancouver",
+    ),
+    RetailerConfig(
+        id="escapesports",
+        name="Escape Sports",
+        base_url="https://escapesports.ca",
+        province="SK",
+        city="Saskatoon",
+    ),
+    RetailerConfig(
+        id="stationski",
+        name="Station Ski & Ride",
+        base_url="https://www.stationskiandride.com",
+        province="ON",
+        city="Markham",
+    ),
+    RetailerConfig(
+        id="northlinesports",
+        name="NorthLine Sports",
+        base_url="https://northlinesports.ca",
+        province="ON",
+        city="Toronto",
+    ),
+    RetailerConfig(
+        id="skitown",
+        name="Ski Town",
+        base_url="https://www.skitown.ca",
+        province="QC",
+        city="Brossard",
+    ),
+]
+
+LIGHTSPEED_SNOW_RE = re.compile(
+    r"(ski|snow|board|winter|hiver|backcountry|touring|boot|botte|binding|fixation|"
+    r"outerwear|goggle|lunette|helmet|casque|glove|mitten|mitt|nordic|fond|peaux|"
+    r"sale|solde|liquid|clear|promo)",
+    re.IGNORECASE,
+)
+
+LIGHTSPEED_BAD_RE = re.compile(
+    r"(bike|cycling|cycle|gravel|mtb|skate|longboard|wake|surf|sup|paddle|kayak|canoe|"
+    r"golf|tennis|pickleball|summer|swim|running|service|rental|repair|custom-.*work|"
+    r"camp|sled|snowshoe|codes-promos)",
+    re.IGNORECASE,
+)
+
+
+def discover_lightspeed_categories(retailer: RetailerConfig) -> tuple[list[str], bool]:
+    """Discover snow/sale leaf category slugs from a Lightspeed eCom /?format=json root."""
+    if retailer.collections:
+        return list(retailer.collections), False
+
+    data, status_code = fetch_json(f"{retailer.base_url}/?format=json")
+    time.sleep(0.5)
+    if status_code == 429:
+        return [], True
+    if not data:
+        return [], False
+
+    cats = (
+        (data.get("shop") or {}).get("categories")
+        or (data.get("catalog") or {}).get("categories")
+        or {}
+    )
+    slugs: list[str] = []
+    for c in cats.values():
+        if not isinstance(c, dict):
+            continue
+        subs = c.get("subs") or {}
+        if isinstance(subs, dict) and subs:
+            for s in subs.values():
+                if isinstance(s, dict):
+                    u = str(s.get("url") or "").strip("/")
+                    if u and LIGHTSPEED_SNOW_RE.search(u) and not LIGHTSPEED_BAD_RE.search(u):
+                        slugs.append(u)
+        else:
+            u = str(c.get("url") or "").strip("/")
+            if u and LIGHTSPEED_SNOW_RE.search(u) and not LIGHTSPEED_BAD_RE.search(u):
+                slugs.append(u)
+
+    slugs = list(dict.fromkeys(slugs))
+    slugs.sort(
+        key=lambda u: (
+            0 if any(k in u for k in ("sale", "solde", "clear", "liquid")) else 1,
+            0 if any(k in u for k in ("ski", "snowboard", "backcountry")) else 1,
+            len(u),
+        )
+    )
+    return slugs[:16], False
+
+
+def parse_lightspeed_collection_json(
+    payload: dict[str, Any],
+    retailer: RetailerConfig,
+    category_slug: str = "",
+) -> list[dict[str, Any]]:
+    """Parse discounted snow products from a Lightspeed eCom ?format=json payload."""
+    col = payload.get("collection") or {}
+    raw_products = col.get("products") or {}
+    products = list(raw_products.values()) if isinstance(raw_products, dict) else list(raw_products)
+    shop_id = str((payload.get("shop") or {}).get("id") or "612663")
+
+    deals: list[dict[str, Any]] = []
+    hint = category_slug.replace("/", " ").replace("-", " ").lower()
+
+    for p in products:
+        if not isinstance(p, dict) or not p.get("available", False):
+            continue
+
+        price_obj = p.get("price") or {}
+        try:
+            price = float(price_obj.get("price") or 0)
+            original_price = float(price_obj.get("price_old") or 0)
+        except (TypeError, ValueError):
+            continue
+        if price <= 0 or original_price <= price:
+            continue
+
+        savings = round(original_price - price, 2)
+        discount_pct = round((1.0 - (price / original_price)) * 100)
+        if discount_pct < MIN_DISCOUNT_PCT or savings < MIN_SAVINGS_CAD:
+            continue
+
+        title = re.sub(r"\s+", " ", str(p.get("fulltitle") or p.get("title") or "")).strip()
+        if not title:
+            continue
+
+        brand_obj = p.get("brand")
+        raw_brand = str(brand_obj.get("title") or "") if isinstance(brand_obj, dict) else str(brand_obj or "")
+        image_id = p.get("image")
+        rel_url = str(p.get("url") or "").strip().lstrip("/")
+        if not image_id or not rel_url:
+            continue
+
+        img_url = f"https://cdn.shoplightspeed.com/shops/{shop_id}/files/{image_id}/670x670x2/image.jpg"
+        title_and_type = f"{title} {hint}".lower()
+        if not is_relevant_snow_product(title_and_type, f"{title_and_type} {raw_brand}".lower(), hint):
+            continue
+
+        category, subcategory = classify_product(
+            title_and_type,
+            full_text=f"{title_and_type} {raw_brand}".lower(),
+            collection_hint=hint,
+            vendor=raw_brand.lower(),
+        )
+        gender = infer_gender(title.lower(), hint)
+        brand = normalize_brand(raw_brand, title, retailer)
+
+        deals.append({
+            "id": f"{retailer.id}:{p.get('id')}",
+            "title": title,
+            "brand": brand,
+            "category": category,
+            "subcategory": subcategory,
+            "gender": gender,
+            "price": round(price, 2),
+            "original_price": round(original_price, 2),
+            "discount_pct": discount_pct,
+            "savings": savings,
+            "currency": "CAD",
+            "sizes": [],
+            "image": img_url,
+            "url": f"{retailer.base_url}/{rel_url}",
+            "retailer_id": retailer.id,
+            "retailer": retailer.name,
+            "province": retailer.province,
+            "city": retailer.city,
+        })
+    return deals
+
+
+def parse_westside_collection_json(
+    payload: dict[str, Any],
+    category_slug: str = "",
+) -> list[dict[str, Any]]:
+    return parse_lightspeed_collection_json(payload, WESTSIDE_RETAILER, category_slug=category_slug)
+
+
+def scrape_lightspeed_retailer(retailer: RetailerConfig) -> tuple[RetailerConfig, list[dict[str, Any]], str]:
+    deals_by_id: dict[str, dict[str, Any]] = {}
+    slugs, rate_limited = discover_lightspeed_categories(retailer)
+
+    if not rate_limited:
+        for slug in slugs:
+            for page in (1, 2):
+                url = f"{retailer.base_url}/{slug}/?format=json&limit=100&page={page}"
+                data, status_code = fetch_json(url)
+                time.sleep(0.5)
+                if status_code == 429:
+                    rate_limited = True
+                    break
+                if not data:
+                    break
+                parsed = parse_lightspeed_collection_json(data, retailer, category_slug=slug)
+                for deal in parsed:
+                    if deal["id"] not in deals_by_id:
+                        deals_by_id[deal["id"]] = deal
+                pages = int((data.get("collection") or {}).get("pages") or 1)
+                if page >= pages:
+                    break
+            if rate_limited:
+                break
+
+    deals = list(deals_by_id.values())
+    status = "rate_limited" if rate_limited and not deals else ("ok" if deals else "empty")
+    return retailer, deals, status
+
+
+def scrape_westsidesports() -> tuple[RetailerConfig, list[dict[str, Any]], str]:
+    return scrape_lightspeed_retailer(WESTSIDE_RETAILER)
+
+
 def load_history() -> dict[str, Any]:
     if not HISTORY_PATH.exists():
         return {}
@@ -1267,6 +1777,33 @@ def main() -> None:
             "status": status,
         })
         print(f"[{retailer.province}] {retailer.name:24s} -> {len(deals):4d} deals ({status})")
+
+    sl_retailer, sl_deals, sl_status = scrape_sportinglife()
+    all_deals.extend(sl_deals)
+    retailer_stats.append({
+        "id": sl_retailer.id,
+        "name": sl_retailer.name,
+        "province": sl_retailer.province,
+        "city": sl_retailer.city,
+        "url": sl_retailer.base_url,
+        "count": len(sl_deals),
+        "status": sl_status,
+    })
+    print(f"[{sl_retailer.province}] {sl_retailer.name:24s} -> {len(sl_deals):4d} deals ({sl_status})")
+
+    for ls_cfg in LIGHTSPEED_RETAILERS:
+        ls_retailer, ls_deals, ls_status = scrape_lightspeed_retailer(ls_cfg)
+        all_deals.extend(ls_deals)
+        retailer_stats.append({
+            "id": ls_retailer.id,
+            "name": ls_retailer.name,
+            "province": ls_retailer.province,
+            "city": ls_retailer.city,
+            "url": ls_retailer.base_url,
+            "count": len(ls_deals),
+            "status": ls_status,
+        })
+        print(f"[{ls_retailer.province}] {ls_retailer.name:24s} -> {len(ls_deals):4d} deals ({ls_status})")
 
     if not all_deals:
         if OUTPUT_PATH.exists():
